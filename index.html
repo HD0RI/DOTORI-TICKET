@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Solsong Maker — 티켓 &amp; 채팅</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Quicksand:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --app-bg:#f7f3f8;
+    --panel:#ffffff;
+    --panel-2:#faf6fb;
+    --line:#ece6ef;
+    --line-2:#e3dbe8;
+    --ink:#4a4550;
+    --ink-soft:#9a93a4;
+    --pink:#f6b8ce;
+    --pink-deep:#ec7aa6;
+    --lav-deep:#8b7fe0;
+    --focus:#c9a9e8;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:'Quicksand',sans-serif; color:var(--ink);
+    background:var(--app-bg); min-height:100vh;
+  }
+
+  /* ---------- top bar ---------- */
+  .appbar{
+    min-height:60px; background:var(--panel); border-bottom:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:10px 22px; position:sticky; top:0; z-index:20; flex-wrap:wrap;
+  }
+  .logo{
+    font-family:'Noto Sans KR',sans-serif; font-weight:700; font-size:21px;
+    letter-spacing:.02em; color:var(--pink-deep);
+    display:flex; align-items:center; gap:8px; flex:0 0 auto;
+  }
+  .logo .star{ color:var(--lav-deep); }
+  .appbar .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .btn{
+    font-family:'Quicksand'; font-weight:600; font-size:13px; white-space:nowrap; flex:0 0 auto;
+    border:none; border-radius:10px; padding:9px 14px; cursor:pointer; line-height:1.1;
+    transition:transform .12s ease, filter .12s ease;
+  }
+  .appbar .actions select{ width:auto; }
+  .btn:active{ transform:translateY(1px); }
+  .btn-ghost{ background:var(--panel-2); color:var(--ink); border:1px solid var(--line-2); }
+  .btn-primary{ background:linear-gradient(135deg,var(--pink),var(--pink-deep)); color:#fff; }
+  .btn-primary:hover{ filter:brightness(1.03); }
+
+  /* ---------- layout ---------- */
+  .layout{ display:flex; align-items:stretch; min-height:calc(100vh - 60px); }
+  .stage{
+    flex:1; display:flex; align-items:center; justify-content:center;
+    padding:40px 28px; overflow:auto;
+  }
+  .editor{
+    width:372px; flex:0 0 372px; background:var(--panel);
+    border-left:1px solid var(--line); padding:22px 20px 60px;
+    overflow-y:auto; max-height:calc(100vh - 60px); position:sticky; top:60px;
+  }
+
+  /* =========================================================
+     PREVIEW CANVAS  (this is what exports to image)
+     ========================================================= */
+  .canvas{
+    position:relative; overflow:hidden;
+    width:780px; max-width:100%; height:430px;
+    background:#fbeef3; border-radius:20px;
+    box-shadow:0 22px 50px -22px rgba(150,110,140,.45);
+  }
+
+  /* ---- ticket: rotation on wrapper, clipping on the card (avoids edge hairline) ---- */
+  .ticket-rot{
+    position:absolute; left:44px; top:14px; width:310px;
+    transform:rotate(var(--t-rot,-5deg));
+    transform-origin:50% 0;
+  }
+  .ticket{
+    position:relative; width:100%;
+    background:#fff; border-radius:7px; overflow:hidden;
+    box-shadow:0 12px 30px -16px rgba(40,30,45,.30);
+    transform:translateZ(0); backface-visibility:hidden;
+  }
+  /* scalloped ticket edges (top & bottom) */
+  .edge{ position:absolute; left:0; right:0; height:0; z-index:3; pointer-events:none; }
+  .edge-t{ top:0; } .edge-b{ bottom:0; }
+  .edge .notch{ position:absolute; width:9px; height:9px; border-radius:50%;
+    background:var(--canvas-bg,#fbeef3); transform:translateX(-50%); }
+  .edge-t .notch{ top:-4.5px; } .edge-b .notch{ bottom:-4.5px; }
+  /* top-edge mode */
+  .ticket .edge{ display:none; }
+  .ticket.top-scallop .edge{ display:block; }
+  .ticket.top-scallop{ border-top-left-radius:0; border-top-right-radius:0; }
+  .ticket.top-rounded{ border-top-left-radius:22px; border-top-right-radius:22px; }
+  .ticket.top-square{ border-top-left-radius:0; border-top-right-radius:0; }
+  .ticket-top{
+    height:30px; background:var(--t-accent,#ec7aa6);
+  }
+  .ticket-photo{
+    position:relative; width:100%; aspect-ratio:1/1; background:#1c1c22;
+    display:grid; place-items:center; overflow:hidden; touch-action:none;
+  }
+  .ticket-photo.filled{ cursor:grab; }
+  .ticket-photo.filled.dragging{ cursor:grabbing; }
+  .ticket-photo .imgwrap{ position:absolute; top:50%; left:50%; display:none; pointer-events:none; }
+  .ticket-photo.filled .imgwrap{ display:block; }
+  .ticket-photo img{ display:block; max-width:none; user-select:none; -webkit-user-drag:none; pointer-events:none; }
+  .ticket-photo.filled .ph{ display:none; }
+  .ticket-photo .ph{
+    font-family:'Nanum Myeongjo',serif; color:#cfc6d8; font-size:15px; text-align:center; letter-spacing:.04em;
+  }
+  .ticket-foot{ padding:14px 20px 8px; display:flex; justify-content:space-between; gap:10px;
+    font-family:var(--info-font,'Noto Sans KR',sans-serif); }
+  .ticket-foot .k{ font-size:9px; letter-spacing:.18em; color:var(--ink-soft); font-weight:700; text-transform:uppercase; }
+  .ticket-foot .v{ font-weight:500; font-size:14px; color:var(--ink); line-height:1.2; margin-top:3px; }
+  .perf{ position:relative; height:22px; display:flex; align-items:center; }
+  .perf::before{ content:""; flex:1; margin:0 16px; border-top:1.5px dashed #d8d2dd; }
+  .stub{ padding:4px 20px 20px; font-family:var(--info-font,'Noto Sans KR',sans-serif); }
+  .barcode{ height:42px; display:flex; align-items:stretch; gap:2px; overflow:hidden; }
+  .barcode span{ flex:0 0 auto; height:100%; background:#2c2730; }
+  .stub-no{ margin-top:9px; text-align:center; font-weight:600; font-size:11px;
+    letter-spacing:.18em; color:var(--ink-soft); }
+
+  /* ---- chat: free-floating bubbles (no phone) ---- */
+  .chat{ position:absolute; right:30px; top:26px; bottom:26px; left:54%;
+    display:flex; flex-direction:column; gap:8px; justify-content:center; overflow:hidden; }
+  .chat.over{ left:294px; right:auto; width:300px; top:26px; bottom:26px; z-index:4; }
+  .chat.over .bubble{ box-shadow:0 3px 10px rgba(0,0,0,.22); }
+  .bubble{
+    max-width:78%; padding:9px 15px; font-size:14px; font-weight:600;
+    line-height:1.4; border-radius:18px; word-break:break-word; white-space:pre-wrap;
+  }
+  .bubble.left{ align-self:flex-start; border-bottom-left-radius:6px; }
+  .bubble.right{ align-self:flex-end; border-bottom-right-radius:6px; }
+
+  /* ---- stickers ---- */
+  .sticker-layer{ position:absolute; inset:0; pointer-events:none; z-index:5; }
+  .sticker{
+    position:absolute; pointer-events:auto; cursor:grab; touch-action:none;
+    transform-origin:center; will-change:transform; line-height:0;
+  }
+  .sticker.dragging{ cursor:grabbing; }
+  .sticker.sel{ outline:2px dashed var(--lav-deep); outline-offset:4px; border-radius:4px; }
+  .canvas.exporting .sticker.sel{ outline:none; }
+  .sticker svg, .sticker img{ display:block; width:100%; height:100%; pointer-events:none; }
+
+  /* sticker palette in editor */
+  .sticker-pal{ display:flex; flex-wrap:wrap; gap:8px; }
+  .sticker-pal button{
+    width:44px; height:44px; border:1px solid var(--line-2); border-radius:10px;
+    background:#fff; cursor:pointer; padding:7px; display:grid; place-items:center;
+  }
+  .sticker-pal button:hover{ background:#fff7fb; border-color:var(--pink); }
+  .sticker-pal svg{ width:100%; height:100%; }
+  .sel-ctrl{ margin-top:14px; }
+  .sel-ctrl.hidden{ display:none; }
+  .sel-empty{ margin-top:12px; font-size:12px; color:var(--ink-soft); }
+  .sel-empty.hidden{ display:none; }
+  .btn-row{ display:flex; gap:8px; margin-top:4px; }
+  .btn-row button{
+    flex:1; font-family:'Quicksand'; font-weight:600; font-size:12.5px; cursor:pointer;
+    border:1px solid var(--line-2); border-radius:9px; padding:8px 6px; background:#fff; color:var(--ink);
+  }
+  .btn-row button:hover{ background:var(--panel-2); }
+  .btn-row button.danger{ color:var(--pink-deep); border-color:var(--pink); }
+  .btn-row button.danger:hover{ background:#fff1f6; }
+
+  /* =========================================================
+     EDITOR PANEL
+     ========================================================= */
+  .ed-title{
+    font-family:'Noto Sans KR',sans-serif; font-weight:700; font-size:18px; color:var(--ink);
+    margin:0 0 4px;
+  }
+  .ed-sub{ font-size:12px; color:var(--ink-soft); margin:0 0 18px; }
+  .tabs{ display:flex; gap:6px; margin-bottom:18px; background:var(--panel-2);
+    padding:5px; border-radius:12px; border:1px solid var(--line); }
+  .tab{ flex:1; border:none; background:transparent; font-family:'Quicksand';
+    font-weight:700; font-size:13px; color:var(--ink-soft); padding:9px 6px;
+    border-radius:9px; cursor:pointer; transition:background .12s,color .12s; }
+  .tab.active{ background:#fff; color:var(--pink-deep); box-shadow:0 2px 6px -3px rgba(150,110,140,.4); }
+  .tabpanel.hidden{ display:none; }
+  .hidden{ display:none; }
+  .group{ border:1px solid var(--line); border-radius:14px; padding:15px 15px 17px; margin-bottom:16px; background:var(--panel-2); }
+  .group > h3{
+    margin:0 0 13px; font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--lav-deep); font-weight:700;
+  }
+  .subhead{ font-size:11.5px; font-weight:700; color:var(--ink-soft); margin:14px 0 9px; }
+  .row{ display:flex; gap:10px; }
+  .row > *{ flex:1; }
+  label.fld{ display:block; margin-bottom:11px; }
+  label.fld:last-child{ margin-bottom:0; }
+  label.fld > span{ display:block; font-size:11.5px; font-weight:600; color:var(--ink-soft); margin-bottom:5px; }
+  input[type=text], textarea, select{
+    width:100%; font-family:'Quicksand'; font-size:13.5px; color:var(--ink);
+    border:1px solid var(--line-2); border-radius:9px; padding:9px 11px; background:#fff;
+    outline:none; transition:border-color .12s, box-shadow .12s;
+  }
+  input[type=text]:focus, textarea:focus, select:focus{
+    border-color:var(--focus); box-shadow:0 0 0 3px rgba(201,169,232,.25);
+  }
+  textarea{ resize:vertical; min-height:44px; }
+  input[type=color]{
+    -webkit-appearance:none; appearance:none; width:100%; height:38px;
+    border:1px solid var(--line-2); border-radius:9px; background:#fff; cursor:pointer; padding:3px;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper{ padding:0; }
+  input[type=color]::-webkit-color-swatch{ border:none; border-radius:6px; }
+  input[type=range]{ width:100%; accent-color:var(--pink-deep); margin-top:4px; }
+
+  /* upload box */
+  .upload{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    border:1.5px dashed var(--pink); border-radius:11px; padding:16px 14px;
+    text-align:center; cursor:pointer; color:var(--pink-deep); font-weight:600; font-size:13px;
+    background:#fff;
+  }
+  .upload:hover{ background:#fff7fb; }
+  .upload.has-img{ border-style:solid; border-color:var(--line-2); color:var(--ink-soft); }
+  .upload small{ color:var(--ink-soft); font-weight:500; }
+  .upload .thumb{ width:46px; height:46px; border-radius:8px; object-fit:cover; display:none; margin-bottom:4px; }
+  .upload.has-img .thumb{ display:block; }
+
+  /* message editor item */
+  .msg{ border:1px solid var(--line-2); border-radius:11px; padding:10px; margin-bottom:9px; background:#fff; }
+  .msg .top{ display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .msg .top select{ flex:1; }
+  .msg .top input[type=color]{ width:40px; height:34px; flex:0 0 40px; }
+  .msg .del{
+    flex:0 0 auto; background:#fbeef3; color:var(--pink-deep); border:none;
+    width:34px; height:34px; border-radius:8px; cursor:pointer; font-size:16px; line-height:1;
+  }
+  .msg .del:hover{ background:#f8dde8; }
+  .add-msg{
+    width:100%; background:#fff; border:1.5px dashed var(--pink); color:var(--pink-deep);
+    font-weight:600; padding:10px; border-radius:10px; cursor:pointer; font-size:13.5px;
+  }
+  .add-msg:hover{ background:#fff7fb; }
+
+  .swatches{ display:flex; gap:7px; margin-top:8px; flex-wrap:wrap; }
+  .swatch{ width:26px; height:26px; border-radius:7px; cursor:pointer; border:2px solid #fff; box-shadow:0 0 0 1px var(--line-2); }
+
+  /* theme presets */
+  .preset-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .preset{ flex:1 1 70px; border:1px solid var(--line-2); border-radius:10px; padding:8px 6px;
+    background:#fff; cursor:pointer; font-family:'Quicksand'; font-weight:600; font-size:12px; color:var(--ink); }
+  .preset:hover{ border-color:var(--pink); }
+  .preset .sw{ display:flex; gap:3px; justify-content:center; margin-bottom:5px; }
+  .preset .sw i{ width:13px; height:13px; border-radius:4px; display:block; }
+
+  /* text / tape / stamp stickers */
+  .sticker .stk-text{ font-family:'Gaegu',cursive; font-weight:700; font-size:28px; white-space:nowrap;
+    color:#ec7aa6; text-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .sticker .stk-tape{ width:120px; height:34px; opacity:.78; border-radius:2px; }
+  .sticker .stk-stamp{ border:2px solid #ec7aa6; color:#ec7aa6; border-radius:6px;
+    padding:5px 10px; font-family:'Quicksand'; font-weight:700; font-size:14px; letter-spacing:.06em;
+    white-space:nowrap; background:rgba(255,255,255,.05); }
+
+  /* transparent export */
+  .canvas.exporting{ border-radius:0 !important; box-shadow:none !important; }
+  .canvas.exporting .guide{ display:none !important; }
+  .canvas.transparent-export{ background:transparent !important; box-shadow:none !important; }
+  .canvas.transparent-export .notch{ background:transparent !important; background-image:none !important; }
+
+  /* background effect layer */
+  .bg-fx{ position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .canvas.transparent-export .bg-fx{ display:none; }
+  .bg-fx .spark{ position:absolute; color:#fff; line-height:1; transform:translate(-50%,-50%); }
+  .bg-fx .conf{ position:absolute; border-radius:2px; transform:translate(-50%,-50%); }
+  .bg-fx .ovItem{ position:absolute; line-height:1; transform:translate(-50%,-50%); }
+
+  /* alignment guides */
+  .guide{ position:absolute; z-index:6; pointer-events:none; background:var(--lav-deep); opacity:.85; display:none; }
+  .guide-v{ top:0; bottom:0; left:50%; width:1px; }
+  .guide-h{ left:0; right:0; top:50%; height:1px; }
+  .guide.on{ display:block; }
+
+  @media (max-width:920px){
+    .layout{ flex-direction:column; }
+    .editor{ width:100%; flex:0 0 auto; border-left:none; border-top:1px solid var(--line); position:static; max-height:none; }
+    .stage{ padding:20px 12px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="appbar">
+    <div class="logo"><span class="star">★</span> 화송이 티켓</div>
+    <div class="actions">
+      <button class="btn btn-ghost" id="loadBtn">불러오기</button>
+      <button class="btn btn-ghost" id="storeBtn">작업 저장</button>
+      <button class="btn btn-ghost" id="resetBtn">초기화</button>
+      <button class="btn btn-ghost" id="copyBtn">복사</button>
+      <button class="btn btn-ghost" id="savePngBtn">투명 PNG</button>
+      <button class="btn btn-primary" id="saveBtn">이미지로 저장</button>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- ===== PREVIEW (exportable) ===== -->
+    <div class="stage">
+      <div class="canvas" id="canvas">
+        <div class="bg-fx" id="fxPattern"></div>
+        <div class="bg-fx" id="fxTexture"></div>
+        <div class="bg-fx" id="fxOverlay"></div>
+        <!-- ticket -->
+        <div class="ticket-rot" id="ticketRot">
+        <div class="ticket" id="ticket">
+          <div class="ticket-top" id="tTop"></div>
+          <div class="ticket-photo" id="tPhoto">
+            <span class="ph">Add a photo</span>
+            <div class="imgwrap" id="tWrap"><img id="tImg" alt=""></div>
+          </div>
+          <div class="ticket-foot">
+            <div><div class="k">Date</div><div class="v" id="pDate">20XX.12.24</div></div>
+            <div style="text-align:right"><div class="k">Title</div><div class="v" id="pVenue">MARIGOLD</div></div>
+          </div>
+          <div class="perf"></div>
+          <div class="stub">
+            <div class="barcode" id="barcode"></div>
+            <div class="stub-no" id="pNo">NO. 0001</div>
+          </div>
+          <div class="edge edge-t" id="edgeT"></div>
+          <div class="edge edge-b" id="edgeB"></div>
+        </div>
+        </div><!-- /ticket-rot -->
+        <!-- chat -->
+        <div class="chat" id="chat"></div>
+        <!-- stickers -->
+        <div class="sticker-layer" id="stickerLayer"></div>
+        <div class="guide guide-v" id="guideV"></div>
+        <div class="guide guide-h" id="guideH"></div>
+      </div>
+    </div>
+
+    <!-- ===== EDITOR ===== -->
+    <aside class="editor">
+      <h2 class="ed-title">제작 패널</h2>
+      <p class="ed-sub">내용을 입력하면 왼쪽 미리보기에 바로 반영돼요.</p>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="ticket">티켓</button>
+        <button class="tab" data-tab="chat">채팅</button>
+        <button class="tab" data-tab="sticker">스티커</button>
+      </div>
+
+      <div class="tabpanel" data-panel="ticket">
+      <div class="group">
+        <h3>테마 프리셋</h3>
+        <div class="preset-row" id="presetRow"></div>
+      </div>
+      <div class="group">
+        <h3>캔버스</h3>
+        <label class="fld"><span>배경 종류</span>
+          <select id="iBgType">
+            <option value="solid">단색</option>
+            <option value="gradient">그라데이션</option>
+          </select>
+        </label>
+        <label class="fld"><span>배경 색</span><input type="color" id="bgColor" value="#fbeef3"></label>
+        <div id="gradFields" class="hidden">
+          <label class="fld"><span>두 번째 색</span><input type="color" id="bgColor2" value="#cdc7ec"></label>
+          <label class="fld"><span>방향 (<span id="bgAngVal">135</span>°)</span><input type="range" id="iBgAngle" min="0" max="360" value="135"></label>
+        </div>
+        <div class="subhead">패턴</div>
+        <label class="fld"><span>무늬</span>
+          <select id="patType">
+            <option value="none">없음</option>
+            <option value="dots">도트</option>
+            <option value="grid">격자</option>
+            <option value="gingham">깅엄 체크</option>
+            <option value="diag">사선 줄무늬</option>
+            <option value="vert">세로 줄무늬</option>
+          </select>
+        </label>
+        <div class="row">
+          <label class="fld"><span>색</span><input type="color" id="patColor" value="#ec7aa6"></label>
+          <label class="fld"><span>농도 (<span id="patOpVal">35</span>%)</span><input type="range" id="patOp" min="0" max="100" value="35"></label>
+        </div>
+        <div class="row">
+          <label class="fld"><span>굵기 (<span id="patSizeVal">2</span>)</span><input type="range" id="patSize" min="1" max="12" value="2"></label>
+          <label class="fld"><span>무늬 크기 (<span id="patScaleVal">28</span>)</span><input type="range" id="patScale" min="14" max="80" value="28"></label>
+        </div>
+
+        <div class="subhead">질감 · 빛 효과</div>
+        <label class="fld"><span>효과</span>
+          <select id="texType">
+            <option value="none">없음</option>
+            <option value="vignette">비네트</option>
+            <option value="glow">라디얼 글로우</option>
+            <option value="bokeh">보케</option>
+            <option value="lightleak">라이트 릭</option>
+            <option value="scanline">스캔라인</option>
+            <option value="cornerglow">코너 글로우</option>
+            <option value="grain">필름 그레인</option>
+          </select>
+        </label>
+        <div class="row">
+          <label class="fld"><span>색</span><input type="color" id="texColor" value="#ec7aa6"></label>
+          <label class="fld"><span>농도 (<span id="texOpVal">40</span>%)</span><input type="range" id="texOp" min="0" max="100" value="40"></label>
+        </div>
+        <label class="fld"><span>세기 (<span id="texAmtVal">55</span>%)</span><input type="range" id="texAmt" min="0" max="100" value="55"></label>
+
+        <div class="subhead">오버레이</div>
+        <label class="fld"><span>효과</span>
+          <select id="ovType">
+            <option value="none">없음</option>
+            <option value="sparkle">반짝이</option>
+            <option value="confetti">색종이</option>
+            <option value="hearts">하트</option>
+            <option value="stars">별</option>
+            <option value="petals">꽃잎</option>
+            <option value="bubbles">비눗방울</option>
+            <option value="snow">원형</option>
+            <option value="glitter">글리터 가루</option>
+          </select>
+        </label>
+        <div class="row">
+          <label class="fld"><span>색</span><input type="color" id="ovColor" value="#ffd84d"></label>
+          <label class="fld"><span>농도 (<span id="ovOpVal">80</span>%)</span><input type="range" id="ovOp" min="0" max="100" value="80"></label>
+        </div>
+        <div class="row">
+          <label class="fld"><span>갯수 (<span id="ovCountVal">18</span>)</span><input type="range" id="ovCount" min="1" max="200" value="18"></label>
+          <label class="fld"><span>크기 (<span id="ovSizeVal">14</span>)</span><input type="range" id="ovSize" min="4" max="40" value="14"></label>
+        </div>
+        <div class="row">
+          <label class="fld"><span>회전 (<span id="ovRotVal">180</span>°)</span><input type="range" id="ovRot" min="0" max="360" value="180"></label>
+          <label class="fld"><span>퍼짐 (<span id="ovSpreadVal">100</span>%)</span><input type="range" id="ovSpread" min="10" max="100" value="100"></label>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3>티켓</h3>
+        <label class="upload" id="ticketUpload">
+          <img class="thumb" id="uThumb" alt="">
+          <span id="uText">사진 올리기</span>
+          <small id="uHint">티켓 한 면을 꽉 채워요</small>
+          <input type="file" accept="image/*" hidden id="ticketFile">
+        </label>
+
+        <div class="subhead">사진 위치 · 크기 <span style="font-weight:500;color:var(--ink-soft)">(미리보기에서 드래그·휠로도 조절)</span></div>
+        <label class="fld"><span>크기 (<span id="zVal">100</span>%)</span><input type="range" id="iZoom" min="20" max="300" value="100"></label>
+        <div class="row">
+          <label class="fld"><span>가로 위치</span><input type="range" id="iX" min="0" max="100" value="50"></label>
+          <label class="fld"><span>세로 위치</span><input type="range" id="iY" min="0" max="100" value="50"></label>
+        </div>
+        <label class="fld"><span>사진 회전 (<span id="photoRotVal">0</span>°)</span><input type="range" id="iPhotoRot" min="-180" max="180" value="0"></label>
+        <p style="font-size:11px;color:var(--ink-soft);margin:2px 0 0;line-height:1.45">미리보기에서 드래그로 이동, 휠로 확대·축소돼요. 100%보다 줄이면 사진 주변이 비어 보일 수 있어요.</p>
+        <div class="subhead">사진 필터</div>
+        <label class="fld"><span>효과</span>
+          <select id="iFilter">
+            <option value="none">없음</option>
+            <option value="gray">흑백</option>
+            <option value="sepia">세피아</option>
+          </select>
+        </label>
+        <div class="row">
+          <label class="fld"><span>밝기 (<span id="brightVal">100</span>%)</span><input type="range" id="iBright" min="40" max="180" value="100"></label>
+          <label class="fld"><span>대비 (<span id="contrastVal">100</span>%)</span><input type="range" id="iContrast" min="40" max="180" value="100"></label>
+        </div>
+        <div style="height:6px"></div>
+        <div class="row">
+          <label class="fld"><span>날짜</span><input type="text" id="iDate" value="20XX.12.24"></label>
+          <label class="fld"><span>제목</span><input type="text" id="iVenue" value="MARIGOLD"></label>
+        </div>
+        <label class="fld"><span>티켓 번호</span><input type="text" id="iNo" value="NO. 0001"></label>
+        <label class="fld"><span>정보 글꼴</span>
+          <select id="iInfoFont">
+            <option value="sans">고딕</option>
+            <option value="serif">명조</option>
+          </select>
+        </label>
+        <label class="fld"><span>상단 모양</span>
+          <select id="iTopEdge">
+            <option value="scallop">톱니</option>
+            <option value="rounded">둥근 사각형</option>
+            <option value="square">사각형</option>
+          </select>
+        </label>
+        <label class="fld"><span>티켓 색</span><input type="color" id="tAccent" value="#ec7aa6"></label>
+        <label class="fld"><span>회전 (<span id="rotVal">-5</span>°)</span><input type="range" id="iRot" min="-9" max="9" value="-5"></label>
+      </div>
+      </div><!-- /ticket panel -->
+
+      <div class="tabpanel hidden" data-panel="chat">
+      <div class="group">
+        <h3>채팅</h3>
+        <label class="fld"><span>채팅 위치</span>
+          <select id="iChatPos">
+            <option value="side">티켓 옆에</option>
+            <option value="over">티켓 위에 겹치기</option>
+          </select>
+        </label>
+        <div id="msgList"></div>
+        <button class="add-msg" id="addMsg">+ 말풍선 추가</button>
+      </div>
+      </div><!-- /chat panel -->
+
+      <div class="tabpanel hidden" data-panel="sticker">
+      <div class="group">
+        <h3>스티커</h3>
+        <div class="sticker-pal" id="stickerPal"></div>
+        <div style="height:11px"></div>
+        <label class="upload" id="stickerUpload" style="padding:11px">스티커 직접 올리기
+          <small>투명 PNG 추천</small>
+          <input type="file" accept="image/*" hidden id="stickerFile">
+        </label>
+
+        <div class="subhead">글자 · 데코</div>
+        <div class="row" style="align-items:flex-end">
+          <label class="fld" style="margin-bottom:0"><span>글자 스티커</span><input type="text" id="txtStickerInput" placeholder="원하는 문구"></label>
+          <button class="add-msg" id="addTextSticker" style="flex:0 0 auto;width:auto;padding:9px 14px">추가</button>
+        </div>
+        <div class="btn-row" style="margin-top:9px">
+          <button id="addTape">마스킹테이프</button>
+          <button id="addStamp">날짜 도장</button>
+        </div>
+
+        <div class="sel-empty" id="selEmpty">스티커를 추가한 뒤 미리보기에서 드래그로 옮기고, 선택하면 여기서 조절할 수 있어요.</div>
+        <div class="sel-ctrl hidden" id="selCtrl">
+          <div class="subhead">선택된 스티커</div>
+          <label class="fld" id="stkTextWrap" style="display:none"><span>글자 내용</span><input type="text" id="stkText"></label>
+          <label class="fld" id="stkColorWrap" style="display:none"><span>글자/도장 색</span><input type="color" id="stkColor" value="#ec7aa6"></label>
+          <label class="fld"><span>크기 (<span id="stkSizeVal">100</span>%)</span><input type="range" id="iStkSize" min="20" max="300" value="100"></label>
+          <label class="fld"><span>회전 (<span id="stkRotVal">0</span>°)</span><input type="range" id="iStkRot" min="-180" max="180" value="0"></label>
+          <div class="btn-row">
+            <button id="stkBack">뒤로</button>
+            <button id="stkFwd">앞으로</button>
+          </div>
+          <div class="btn-row">
+            <button id="stkDup">복제</button>
+            <button id="stkLock">잠금</button>
+          </div>
+          <div class="btn-row">
+            <button class="danger" id="stkDel">스티커 삭제</button>
+          </div>
+        </div>
+      </div>
+      </div><!-- /sticker panel -->
+    </aside>
+
+  </div>
+
+<script>
+  // ---------- state ----------
+  const PRESETS = ['#3d4fe0','#7c4ddb','#ec7aa6','#e9e9ee'];
+  const defaultState = () => ({
+    bg:'#fbeef3', bgType:'solid', bg2:'#cdc7ec', bgAngle:135,
+    pattern:{type:'none', color:'#ec7aa6', size:2, scale:28, opacity:35},
+    texture:{type:'none', color:'#ec7aa6', amount:55, opacity:40},
+    overlay:{type:'none', color:'#ffd84d', count:18, size:14, opacity:80, rotate:180, spread:100},
+    date:'20XX.12.24',
+    venue:'MARIGOLD', no:'NO. 0001', accent:'#ec7aa6', img:null, rot:-5,
+    infoFont:'sans', topEdge:'scallop', chatPos:'side',
+    imgZoom:1, fx:0, fy:0, imgRot:0, natW:0, natH:0,
+    photoFilter:'none', bright:100, contrast:100,
+    messages:[
+      {text:'내용내용',     side:'right', color:'#3d4fe0'},
+      {text:'내용내용내용',  side:'right', color:'#3d4fe0'},
+      {text:'내용내용내용내용', side:'left', color:'#e9e9ee'},
+      {text:'내용내용내용내용내용', side:'left', color:'#e9e9ee'},
+      {text:'내용내용',     side:'right', color:'#7c4ddb'},
+      {text:'내용내용내용',  side:'right', color:'#7c4ddb'},
+    ],
+    stickers:[]
+  });
+  let S = defaultState();
+  let selSticker = null, stkSeq = 0;
+
+  // ---------- built-in sticker set (cute SVG) ----------
+  const STICKERS = {
+    heart:  '<svg viewBox="0 0 100 100"><path d="M50 84C20 62 8 46 8 30 8 17 19 8 31 8c8 0 15 5 19 12 4-7 11-12 19-12 12 0 23 9 23 22 0 16-12 32-42 54Z" fill="#f49ab7"/></svg>',
+    star:   '<svg viewBox="0 0 100 100"><path d="M50 6l11 30 32 1-25 20 9 31-27-18-27 18 9-31-25-20 32-1z" fill="#b3aae0"/></svg>',
+    sparkle:'<svg viewBox="0 0 100 100"><path d="M50 8c4 28 14 38 42 42-28 4-38 14-42 42-4-28-14-38-42-42 28-4 38-14 42-42z" fill="#f6cf5b"/></svg>',
+    flower: '<svg viewBox="0 0 100 100"><g fill="#f6b8ce"><circle cx="50" cy="24" r="16"/><circle cx="76" cy="42" r="16"/><circle cx="66" cy="74" r="16"/><circle cx="34" cy="74" r="16"/><circle cx="24" cy="42" r="16"/></g><circle cx="50" cy="50" r="13" fill="#f6cf5b"/></svg>',
+    bow:    '<svg viewBox="0 0 100 100"><path d="M48 50 14 30c-4-2-9 1-9 6v28c0 5 5 8 9 6z" fill="#ec8fb1"/><path d="M52 50 86 30c4-2 9 1 9 6v28c0 5-5 8-9 6z" fill="#ec8fb1"/><circle cx="50" cy="50" r="9" fill="#d96b97"/></svg>',
+    cloud:  '<svg viewBox="0 0 100 100"><path d="M26 72c-11 0-18-8-18-17 0-9 7-16 16-16 2-12 12-21 25-21 12 0 22 8 25 19 10 0 18 7 18 17 0 10-8 18-19 18z" fill="#cddcf2"/></svg>',
+    note:   '<svg viewBox="0 0 100 100"><path d="M40 22l34-8v44a14 12 0 1 1-8-11V34l-18 4v34a14 12 0 1 1-8-11z" fill="#b3aae0"/></svg>',
+    moon:   '<svg viewBox="0 0 100 100"><path d="M62 12a40 40 0 1 0 26 70A44 44 0 0 1 62 12z" fill="#f6cf5b"/></svg>'
+  };
+
+  // ---------- preview refs ----------
+  const $ = id => document.getElementById(id);
+  const isLight = hex => {
+    const c = hex.replace('#',''); const r=parseInt(c.substr(0,2),16),
+      g=parseInt(c.substr(2,2),16), b=parseInt(c.substr(4,2),16);
+    return (r*299+g*587+b*114)/1000 > 150;
+  };
+  const clamp = (v,a,b)=> Math.max(a, Math.min(b, v));
+  function hexToRgba(hex, a){
+    const c = hex.replace('#',''); const r=parseInt(c.substr(0,2),16),
+      g=parseInt(c.substr(2,2),16), b=parseInt(c.substr(4,2),16);
+    return 'rgba('+r+','+g+','+b+','+a+')';
+  }
+  function mulberry32(seed){ return function(){ let t=seed+=0x6D2B79F5; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+
+  function renderPattern(){
+    const fx = $('fxPattern'); if(!fx) return;
+    const p = S.pattern;
+    fx.innerHTML=''; fx.style.background='none'; fx.style.backgroundSize='';
+    fx.style.opacity = (p.type==='none') ? 0 : p.opacity/100;
+    const c=p.color, s=p.size, g=Math.max(12, p.scale);
+    switch(p.type){
+      case 'dots':
+        fx.style.background='radial-gradient('+c+' '+s+'px, transparent '+(s+0.6)+'px)'; fx.style.backgroundSize=g+'px '+g+'px'; break;
+      case 'grid':
+        fx.style.background='linear-gradient('+c+' '+s+'px, transparent '+s+'px), linear-gradient(90deg,'+c+' '+s+'px, transparent '+s+'px)'; fx.style.backgroundSize=g+'px '+g+'px'; break;
+      case 'gingham':
+        fx.style.background='repeating-linear-gradient(0deg,'+hexToRgba(c,.5)+' 0 '+(g/2)+'px, transparent '+(g/2)+'px '+g+'px), repeating-linear-gradient(90deg,'+hexToRgba(c,.5)+' 0 '+(g/2)+'px, transparent '+(g/2)+'px '+g+'px)'; break;
+      case 'diag':
+        fx.style.background='repeating-linear-gradient(45deg,'+c+' 0 '+(s*2)+'px, transparent '+(s*2)+'px '+g+'px)'; break;
+      case 'vert':
+        fx.style.background='repeating-linear-gradient(90deg,'+c+' 0 '+(s*2)+'px, transparent '+(s*2)+'px '+g+'px)'; break;
+    }
+  }
+
+  let _grainURL=null;
+  function grainTile(){
+    if(_grainURL) return _grainURL;
+    const cv=document.createElement('canvas'); cv.width=cv.height=90;
+    const ctx=cv.getContext('2d'); const img=ctx.createImageData(90,90);
+    for(let i=0;i<img.data.length;i+=4){ const v=Math.random()*255;
+      img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=Math.random()*70; }
+    ctx.putImageData(img,0,0); _grainURL=cv.toDataURL(); return _grainURL;
+  }
+
+  function renderTexture(){
+    const fx = $('fxTexture'); if(!fx) return;
+    const t = S.texture, a = t.amount/100, c = t.color;
+    fx.innerHTML=''; fx.style.background='none'; fx.style.backgroundSize='';
+    fx.style.opacity = (t.type==='none') ? 0 : t.opacity/100;
+    switch(t.type){
+      case 'vignette':
+        fx.style.background='radial-gradient(ellipse at center, transparent '+(60-a*35).toFixed(0)+'%, rgba(0,0,0,'+(a*0.75).toFixed(2)+') 100%)'; break;
+      case 'glow':
+        fx.style.background='radial-gradient(ellipse at center, '+hexToRgba(c,(a*0.8).toFixed(2))+' 0%, transparent '+(35+a*35).toFixed(0)+'%)'; break;
+      case 'bokeh': {
+        const rnd = mulberry32(7); const n = Math.round(3 + a*9); let parts=[];
+        for(let i=0;i<n;i++){ const x=(rnd()*100).toFixed(1), y=(rnd()*100).toFixed(1), r=(20+a*70*rnd()+20).toFixed(0);
+          parts.push('radial-gradient(circle at '+x+'% '+y+'%, '+hexToRgba(c,.55)+' 0, transparent '+r+'px)'); }
+        fx.style.background=parts.join(','); break;
+      }
+      case 'lightleak': {
+        const sp=(30+a*45).toFixed(0);
+        fx.style.background='radial-gradient(circle at 0% 0%, '+hexToRgba(c,(0.3+a*0.55).toFixed(2))+' 0, transparent '+sp+'%), radial-gradient(circle at 100% 100%, '+hexToRgba(c,(0.25+a*0.5).toFixed(2))+' 0, transparent '+sp+'%)'; break;
+      }
+      case 'scanline':
+        fx.style.background='repeating-linear-gradient(0deg, rgba(0,0,0,'+(0.15+a*0.5).toFixed(2)+') 0 1px, transparent 1px 3px)'; break;
+      case 'cornerglow': {
+        const r=(18+a*30).toFixed(0);
+        fx.style.background='radial-gradient(circle at 0 0, '+hexToRgba(c,.55)+' 0, transparent '+r+'%), radial-gradient(circle at 100% 0, '+hexToRgba(c,.55)+' 0, transparent '+r+'%), radial-gradient(circle at 0 100%, '+hexToRgba(c,.55)+' 0, transparent '+r+'%), radial-gradient(circle at 100% 100%, '+hexToRgba(c,.55)+' 0, transparent '+r+'%)'; break;
+      }
+      case 'grain':
+        fx.style.background='url("'+grainTile()+'")'; fx.style.backgroundSize='90px 90px'; break;
+    }
+  }
+
+  function renderOverlay(){
+    const fx = $('fxOverlay'); if(!fx) return;
+    const o = S.overlay;
+    fx.innerHTML=''; fx.style.background='none';
+    fx.style.opacity = (o.type==='none') ? 0 : o.opacity/100;
+    if(o.type==='none') return;
+
+    const seed = o.type.split('').reduce((a,ch)=>a+ch.charCodeAt(0),0);
+    const rnd = mulberry32(seed);
+    const count = (o.type==='glitter') ? o.count*3 : o.count;
+    const sp = o.spread;
+    for(let i=0;i<count;i++){
+      const el = document.createElement('span'); el.className='ovItem';
+      el.style.left=(50+(rnd()-0.5)*sp)+'%'; el.style.top=(50+(rnd()-0.5)*sp)+'%';
+      const ang = ((rnd()-0.5)*2*o.rotate).toFixed(1);
+      el.style.transform='translate(-50%,-50%) rotate('+ang+'deg)';
+      const r1=rnd(), r2=rnd();
+      switch(o.type){
+        case 'sparkle':
+          el.textContent='✦'; el.style.fontSize=(o.size*(0.5+r1))+'px';
+          el.style.color=o.color; el.style.opacity=(0.5+r2*0.5); break;
+        case 'hearts':
+          el.textContent='♥'; el.style.fontSize=(o.size*(0.6+r1*0.7))+'px';
+          el.style.color=o.color; el.style.opacity=(0.55+r2*0.45); break;
+        case 'stars':
+          el.textContent='★'; el.style.fontSize=(o.size*(0.6+r1*0.7))+'px';
+          el.style.color=o.color; el.style.opacity=(0.55+r2*0.45); break;
+        case 'glitter': {
+          const d=2+r1*3; el.style.width=d+'px'; el.style.height=d+'px';
+          el.style.borderRadius='50%'; el.style.background=o.color;
+          el.style.opacity=(0.4+r2*0.6); break;
+        }
+        case 'petals': {
+          const w=o.size*(0.5+r1*0.6); el.style.width=w+'px'; el.style.height=(w*0.7)+'px';
+          el.style.background=o.color; el.style.borderRadius='50% 0 50% 50%';
+          el.style.opacity=(0.55+r2*0.4); break;
+        }
+        case 'bubbles': {
+          const d=o.size*(0.7+r1*1.1); el.style.width=d+'px'; el.style.height=d+'px';
+          el.style.borderRadius='50%'; el.style.border='1px solid '+hexToRgba(o.color,.8);
+          el.style.background='radial-gradient(circle at 35% 30%, '+hexToRgba('#ffffff',.5)+' 0, '+hexToRgba(o.color,.12)+' 60%, transparent 75%)';
+          el.style.opacity=(0.5+r2*0.4); break;
+        }
+        case 'snow': {
+          const d=o.size*(0.3+r1*0.6); el.style.width=d+'px'; el.style.height=d+'px';
+          el.style.borderRadius='50%'; el.style.background=o.color;
+          el.style.opacity=(0.5+r2*0.5); break;
+        }
+        case 'confetti': {
+          const w=o.size*(0.4+r1*0.4), h=o.size*(0.7+r2*0.5);
+          const pal=['#f6b8ce','#b3aae0','#f6cf5b','#9ad7c2','#f49ab7','#8b7fe0',o.color];
+          el.style.width=w+'px'; el.style.height=h+'px'; el.style.borderRadius='2px';
+          el.style.background=pal[Math.floor(rnd()*pal.length)]; break;
+        }
+      }
+      fx.appendChild(el);
+    }
+  }
+
+  function renderBgFx(){ renderPattern(); renderTexture(); renderOverlay(); }
+  function photoFilterStr(){
+    let base = '';
+    if(S.photoFilter === 'gray') base = 'grayscale(1) ';
+    else if(S.photoFilter === 'sepia') base = 'sepia(0.65) ';
+    return (base + 'brightness(' + S.bright + '%) contrast(' + S.contrast + '%)').trim();
+  }
+  function syncImgSliders(){
+    $('iZoom').value = Math.round(S.imgZoom*100);
+    $('zVal').textContent = Math.round(S.imgZoom*100);
+    $('iX').value = Math.round(50 + S.fx*50);
+    $('iY').value = Math.round(50 + S.fy*50);
+    $('iPhotoRot').value = Math.round(S.imgRot);
+    $('photoRotVal').textContent = Math.round(S.imgRot);
+  }
+
+  function renderPreview(){
+    $('canvas').style.background = S.bgType === 'gradient'
+      ? 'linear-gradient(' + S.bgAngle + 'deg, ' + S.bg + ', ' + S.bg2 + ')'
+      : S.bg;
+    $('ticket').style.setProperty('--canvas-bg', S.bg);
+    renderBgFx();
+    paintNotches();
+    $('pDate').textContent    = S.date;
+    $('pVenue').textContent   = S.venue;
+    $('pNo').textContent      = S.no;
+    $('tTop').style.setProperty('--t-accent', S.accent);
+    $('ticketRot').style.setProperty('--t-rot', S.rot + 'deg');
+    const tk = $('ticket');
+    tk.classList.remove('top-scallop','top-rounded','top-square');
+    tk.classList.add('top-' + S.topEdge);
+    $('ticket').style.setProperty('--info-font',
+      S.infoFont === 'serif' ? "'Nanum Myeongjo', serif" : "'Noto Sans KR', sans-serif");
+
+    const img = $('tImg'), wrap = $('tWrap'), photo = $('tPhoto');
+    if(S.img){
+      img.src = S.img; photo.classList.add('filled');
+      img.style.filter = photoFilterStr();
+      if(S.natW && S.natH){
+        const box = photo.clientWidth || 290;
+        const scale = Math.max(box/S.natW, box/S.natH) * S.imgZoom;
+        const dispW = S.natW * scale, dispH = S.natH * scale;
+        img.style.width = dispW + 'px'; img.style.height = dispH + 'px';
+        img.style.transform = 'rotate(' + S.imgRot + 'deg)';
+        const maxPan = box;
+        S._maxPan = maxPan;
+        S.fx = clamp(S.fx, -1, 1); S.fy = clamp(S.fy, -1, 1);
+        wrap.style.transform = 'translate(-50%,-50%) translate(' + (S.fx*maxPan) + 'px,' + (S.fy*maxPan) + 'px)';
+      }
+    } else {
+      photo.classList.remove('filled');
+    }
+
+    const chat = $('chat'); chat.innerHTML = '';
+    chat.classList.toggle('over', S.chatPos === 'over');
+    S.messages.forEach(m=>{
+      const b = document.createElement('div');
+      b.className = 'bubble ' + m.side;
+      b.textContent = m.text || ' ';
+      b.style.background = m.color;
+      b.style.color = isLight(m.color) ? '#333' : '#fff';
+      chat.appendChild(b);
+    });
+  }
+
+  // ---------- editor: message list ----------
+  function renderMsgEditor(){
+    const list = $('msgList'); list.innerHTML = '';
+    S.messages.forEach((m,i)=>{
+      const wrap = document.createElement('div'); wrap.className='msg';
+
+      const top = document.createElement('div'); top.className='top';
+      const sel = document.createElement('select');
+      sel.innerHTML = '<option value="left">왼쪽</option><option value="right">오른쪽</option>';
+      sel.value = m.side;
+      sel.onchange = e=>{ S.messages[i].side = e.target.value; renderPreview(); };
+
+      const col = document.createElement('input'); col.type='color'; col.value=m.color;
+      col.oninput = e=>{ S.messages[i].color = e.target.value; renderPreview(); };
+
+      const del = document.createElement('button'); del.className='del'; del.textContent='×';
+      del.title='삭제';
+      del.onclick = ()=>{ S.messages.splice(i,1); renderMsgEditor(); renderPreview(); };
+
+      top.append(sel, col, del);
+
+      const ta = document.createElement('textarea');
+      ta.value = m.text; ta.placeholder='내용 입력…';
+      ta.oninput = e=>{ S.messages[i].text = e.target.value; renderPreview(); };
+
+      const sw = document.createElement('div'); sw.className='swatches';
+      PRESETS.forEach(c=>{
+        const s=document.createElement('span'); s.className='swatch'; s.style.background=c;
+        s.onclick=()=>{ S.messages[i].color=c; col.value=c; renderPreview(); };
+        sw.appendChild(s);
+      });
+
+      wrap.append(top, ta, sw);
+      list.appendChild(wrap);
+    });
+  }
+
+  // ---------- bind editor inputs ----------
+  const bind = (id, key, prop='value', ev='input') =>
+    $(id).addEventListener(ev, e=>{ S[key]=e.target[prop]; renderPreview(); });
+
+  bind('bgColor','bg'); bind('bgColor2','bg2');
+  $('iBgType').addEventListener('change', e=>{
+    S.bgType = e.target.value;
+    $('gradFields').classList.toggle('hidden', S.bgType !== 'gradient');
+    renderPreview();
+  });
+  $('iBgAngle').addEventListener('input', e=>{
+    S.bgAngle = +e.target.value; $('bgAngVal').textContent = e.target.value; renderPreview();
+  });
+  // background-effect controls (pattern / texture / overlay)
+  function bindFx(id, group, key, o){
+    o = o || {};
+    $(id).addEventListener(o.ev || 'input', e=>{
+      let v = e.target.value; if(o.num) v = +v;
+      S[group][key] = v;
+      if(o.label) $(o.label).textContent = v;
+      renderPreview();
+    });
+  }
+  bindFx('patType','pattern','type',{ev:'change'}); bindFx('patColor','pattern','color');
+  bindFx('patOp','pattern','opacity',{num:true,label:'patOpVal'});
+  bindFx('patSize','pattern','size',{num:true,label:'patSizeVal'});
+  bindFx('patScale','pattern','scale',{num:true,label:'patScaleVal'});
+
+  bindFx('texType','texture','type',{ev:'change'}); bindFx('texColor','texture','color');
+  bindFx('texOp','texture','opacity',{num:true,label:'texOpVal'});
+  bindFx('texAmt','texture','amount',{num:true,label:'texAmtVal'});
+
+  bindFx('ovType','overlay','type',{ev:'change'}); bindFx('ovColor','overlay','color');
+  bindFx('ovOp','overlay','opacity',{num:true,label:'ovOpVal'});
+  bindFx('ovCount','overlay','count',{num:true,label:'ovCountVal'});
+  bindFx('ovSize','overlay','size',{num:true,label:'ovSizeVal'});
+  bindFx('ovRot','overlay','rotate',{num:true,label:'ovRotVal'});
+  bindFx('ovSpread','overlay','spread',{num:true,label:'ovSpreadVal'});
+
+  bind('iDate','date'); bind('iVenue','venue'); bind('iNo','no'); bind('tAccent','accent');
+  bind('iInfoFont','infoFont'); bind('iTopEdge','topEdge'); bind('iChatPos','chatPos');
+
+  $('iRot').addEventListener('input', e=>{
+    S.rot = +e.target.value; $('rotVal').textContent = e.target.value; renderPreview();
+  });
+
+  $('iZoom').addEventListener('input', e=>{
+    S.imgZoom = +e.target.value/100; $('zVal').textContent = e.target.value; renderPreview();
+  });
+  $('iX').addEventListener('input', e=>{ S.fx = (+e.target.value-50)/50; renderPreview(); });
+  $('iY').addEventListener('input', e=>{ S.fy = (+e.target.value-50)/50; renderPreview(); });
+  $('iPhotoRot').addEventListener('input', e=>{
+    S.imgRot = +e.target.value; $('photoRotVal').textContent = e.target.value; renderPreview();
+  });
+  bind('iFilter','photoFilter','value','change');
+  $('iBright').addEventListener('input', e=>{ S.bright = +e.target.value; $('brightVal').textContent = e.target.value; renderPreview(); });
+  $('iContrast').addEventListener('input', e=>{ S.contrast = +e.target.value; $('contrastVal').textContent = e.target.value; renderPreview(); });
+
+  // ---------- direct manipulation on the preview photo ----------
+  (function(){
+    const photo = $('tPhoto');
+    let dragging=false, lastX=0, lastY=0;
+
+    photo.addEventListener('pointerdown', e=>{
+      if(!S.img || !S.natW) return;
+      dragging=true; lastX=e.clientX; lastY=e.clientY;
+      photo.classList.add('dragging');
+      try{ photo.setPointerCapture(e.pointerId); }catch(_){}
+    });
+    photo.addEventListener('pointermove', e=>{
+      if(!dragging) return;
+      const maxPan = S._maxPan || (photo.clientWidth || 290);
+      S.fx = clamp(S.fx + (e.clientX-lastX)/maxPan, -1, 1);
+      S.fy = clamp(S.fy + (e.clientY-lastY)/maxPan, -1, 1);
+      lastX=e.clientX; lastY=e.clientY;
+      syncImgSliders(); renderPreview();
+    });
+    const stop = ()=>{ dragging=false; photo.classList.remove('dragging'); };
+    photo.addEventListener('pointerup', stop);
+    photo.addEventListener('pointercancel', stop);
+
+    photo.addEventListener('wheel', e=>{
+      if(!S.img) return;
+      e.preventDefault();
+      const dz = e.deltaY < 0 ? 0.1 : -0.1;
+      S.imgZoom = clamp(+(S.imgZoom + dz).toFixed(2), 0.2, 3);
+      syncImgSliders(); renderPreview();
+    }, {passive:false});
+  })();
+
+  $('ticketFile').addEventListener('change', e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ev=>{
+      S.img = ev.target.result;
+      const probe = new Image();
+      probe.onload = ()=>{
+        S.natW = probe.naturalWidth; S.natH = probe.naturalHeight;
+        S.imgZoom = 1; S.fx = 0; S.fy = 0; S.imgRot = 0;
+        syncImgSliders();
+        $('uThumb').src = S.img;
+        $('uText').textContent = '사진 바꾸기';
+        $('uHint').textContent = f.name;
+        $('ticketUpload').classList.add('has-img');
+        renderPreview();
+      };
+      probe.src = S.img;
+    };
+    reader.readAsDataURL(f);
+  });
+
+  $('addMsg').addEventListener('click', ()=>{
+    const last = S.messages[S.messages.length-1];
+    const side = last ? (last.side==='right'?'left':'right') : 'right';
+    S.messages.push({ text:'내용내용', side, color: side==='right'?'#7c4ddb':'#e9e9ee' });
+    renderMsgEditor(); renderPreview();
+  });
+
+  function syncAllInputs(){
+    $('bgColor').value=S.bg; $('bgColor2').value=S.bg2;
+    $('iBgType').value=S.bgType; $('iBgAngle').value=S.bgAngle; $('bgAngVal').textContent=S.bgAngle;
+    $('gradFields').classList.toggle('hidden', S.bgType!=='gradient');
+    $('patType').value=S.pattern.type; $('patColor').value=S.pattern.color;
+    $('patOp').value=S.pattern.opacity; $('patOpVal').textContent=S.pattern.opacity;
+    $('patSize').value=S.pattern.size; $('patSizeVal').textContent=S.pattern.size;
+    $('patScale').value=S.pattern.scale; $('patScaleVal').textContent=S.pattern.scale;
+    $('texType').value=S.texture.type; $('texColor').value=S.texture.color;
+    $('texOp').value=S.texture.opacity; $('texOpVal').textContent=S.texture.opacity;
+    $('texAmt').value=S.texture.amount; $('texAmtVal').textContent=S.texture.amount;
+    $('ovType').value=S.overlay.type; $('ovColor').value=S.overlay.color;
+    $('ovOp').value=S.overlay.opacity; $('ovOpVal').textContent=S.overlay.opacity;
+    $('ovCount').value=S.overlay.count; $('ovCountVal').textContent=S.overlay.count;
+    $('ovSize').value=S.overlay.size; $('ovSizeVal').textContent=S.overlay.size;
+    $('ovRot').value=S.overlay.rotate; $('ovRotVal').textContent=S.overlay.rotate;
+    $('ovSpread').value=S.overlay.spread; $('ovSpreadVal').textContent=S.overlay.spread;
+    $('iDate').value=S.date; $('iVenue').value=S.venue; $('iNo').value=S.no;
+    $('iInfoFont').value=S.infoFont; $('iTopEdge').value=S.topEdge; $('iChatPos').value=S.chatPos;
+    $('tAccent').value=S.accent;
+    $('iRot').value=S.rot; $('rotVal').textContent=S.rot;
+    $('iFilter').value=S.photoFilter;
+    $('iBright').value=S.bright; $('brightVal').textContent=S.bright;
+    $('iContrast').value=S.contrast; $('contrastVal').textContent=S.contrast;
+    // photo upload box
+    if(S.img){ $('uThumb').src=S.img; $('uText').textContent='사진 바꾸기'; $('ticketUpload').classList.add('has-img'); }
+    else { $('tImg').src=''; $('uThumb').src=''; $('uText').textContent='사진 올리기'; $('uHint').textContent='티켓 한 면을 꽉 채워요'; $('ticketUpload').classList.remove('has-img'); }
+    $('ticketFile').value='';
+    syncImgSliders();
+  }
+
+  function renderAll(){
+    selSticker=null; selectSticker(null);
+    renderMsgEditor(); renderStickers(); renderPreview();
+    buildEdges(); buildBarcode();
+  }
+
+  $('resetBtn').addEventListener('click', ()=>{
+    if(!confirm('모든 내용을 초기 상태로 되돌릴까요?')) return;
+    S = defaultState();
+    syncAllInputs(); renderAll();
+  });
+
+  // ---------- save / load (browser storage) ----------
+  const STORE_KEY = 'solsong_design_v1';
+  $('storeBtn').addEventListener('click', ()=>{
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify(S));
+      alert('현재 작업을 저장했어요. 같은 브라우저에서 "불러오기"로 다시 열 수 있어요.');
+    }catch(err){
+      alert('이 환경에서는 저장이 지원되지 않아요. 깃허브에 올린 사이트(또는 일반 브라우저)에서는 정상 저장됩니다.');
+    }
+  });
+  $('loadBtn').addEventListener('click', ()=>{
+    try{
+      const raw = localStorage.getItem(STORE_KEY);
+      if(!raw){ alert('저장된 작업이 없어요.'); return; }
+      const data = JSON.parse(raw);
+      S = Object.assign(defaultState(), data);
+      syncAllInputs(); renderAll();
+    }catch(err){
+      alert('불러오기에 실패했어요. 이 환경에서는 저장/불러오기가 지원되지 않을 수 있어요.');
+    }
+  });
+
+  // ====================== STICKERS ======================
+  const stickerLayer = $('stickerLayer'), canvasEl = $('canvas');
+
+  // build the palette
+  (function(){
+    const pal = $('stickerPal');
+    Object.keys(STICKERS).forEach(key=>{
+      const b = document.createElement('button');
+      b.innerHTML = STICKERS[key];
+      b.title = '스티커 추가';
+      b.onclick = ()=> addSticker('svg', {data:key});
+      pal.appendChild(b);
+    });
+  })();
+
+  function addSticker(kind, opts){
+    const st = Object.assign(
+      { sid:'s'+(stkSeq++), kind, data:null, text:'', color:'#ec7aa6', xp:50, yp:46, size:1, rot:0, locked:false },
+      opts || {});
+    S.stickers.push(st);
+    selSticker = st.sid;
+    renderStickers(); selectSticker(st.sid);
+  }
+
+  function escapeHtml(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  function stickerInner(st){
+    if(st.kind==='svg')  return STICKERS[st.data] || '';
+    if(st.kind==='img')  return '<img src="'+st.data+'" alt="">';
+    if(st.kind==='tape') return '<div class="stk-tape" style="background:'+st.color+'"></div>';
+    if(st.kind==='text') return '<div class="stk-text" style="color:'+st.color+'">'+escapeHtml(st.text||' ')+'</div>';
+    if(st.kind==='stamp')return '<div class="stk-stamp" style="color:'+st.color+';border-color:'+st.color+'">'+escapeHtml(st.text||' ')+'</div>';
+    return '';
+  }
+
+  function renderStickers(){
+    stickerLayer.innerHTML = '';
+    S.stickers.forEach((st, idx)=>{
+      const el = document.createElement('div');
+      el.className = 'sticker' + (st.sid===selSticker ? ' sel' : '');
+      el.dataset.sid = st.sid;
+      el.style.zIndex = idx + 1;
+      if(st.kind==='svg'){ el.style.width='70px'; el.style.height='70px'; }
+      else if(st.kind==='img'){ el.style.width='90px'; el.style.height='90px'; }
+      else { el.style.width=''; el.style.height=''; }  // text/tape/stamp size to content
+      el.style.left = st.xp + '%'; el.style.top = st.yp + '%';
+      el.style.transform = 'translate(-50%,-50%) rotate(' + st.rot + 'deg) scale(' + st.size + ')';
+      el.innerHTML = stickerInner(st);
+      attachStickerDrag(el, st);
+      stickerLayer.appendChild(el);
+    });
+  }
+
+  function attachStickerDrag(el, st){
+    let dragging=false, lastX=0, lastY=0;
+    el.addEventListener('pointerdown', e=>{
+      e.stopPropagation();
+      selSticker = st.sid; selectSticker(st.sid); renderStickers();
+      if(st.locked) return;  // selectable but not draggable
+      const cur = stickerLayer.querySelector('[data-sid="'+st.sid+'"]');
+      dragging=true; lastX=e.clientX; lastY=e.clientY;
+      cur.classList.add('dragging');
+      try{ cur.setPointerCapture(e.pointerId); }catch(_){}
+      cur.addEventListener('pointermove', onMove);
+      cur.addEventListener('pointerup', onUp);
+      cur.addEventListener('pointercancel', onUp);
+      function onMove(ev){
+        if(!dragging) return;
+        const r = canvasEl.getBoundingClientRect();
+        let nx = clamp(st.xp + (ev.clientX-lastX)/r.width*100, 0, 100);
+        let ny = clamp(st.yp + (ev.clientY-lastY)/r.height*100, 0, 100);
+        // snap to center (within 2%)
+        const snapV = Math.abs(nx-50) < 2, snapH = Math.abs(ny-50) < 2;
+        if(snapV) nx = 50;
+        if(snapH) ny = 50;
+        $('guideV').classList.toggle('on', snapV);
+        $('guideH').classList.toggle('on', snapH);
+        st.xp = nx; st.yp = ny;
+        lastX=ev.clientX; lastY=ev.clientY;
+        cur.style.left = st.xp + '%'; cur.style.top = st.yp + '%';
+      }
+      function onUp(){
+        dragging=false; cur.classList.remove('dragging');
+        $('guideV').classList.remove('on'); $('guideH').classList.remove('on');
+        cur.removeEventListener('pointermove', onMove);
+        cur.removeEventListener('pointerup', onUp);
+        cur.removeEventListener('pointercancel', onUp);
+      }
+    });
+  }
+
+  function selectSticker(sid){
+    selSticker = sid;
+    const st = S.stickers.find(s=>s.sid===sid);
+    if(st){
+      $('selEmpty').classList.add('hidden');
+      $('selCtrl').classList.remove('hidden');
+      const hasText = (st.kind==='text' || st.kind==='stamp');
+      const hasColor = (st.kind==='text' || st.kind==='stamp' || st.kind==='tape');
+      $('stkTextWrap').style.display = hasText ? 'block' : 'none';
+      $('stkColorWrap').style.display = hasColor ? 'block' : 'none';
+      if(hasText) $('stkText').value = st.text || '';
+      if(hasColor) $('stkColor').value = st.color || '#ec7aa6';
+      $('iStkSize').value = Math.round(st.size*100); $('stkSizeVal').textContent = Math.round(st.size*100);
+      $('iStkRot').value = Math.round(st.rot); $('stkRotVal').textContent = Math.round(st.rot);
+      $('stkLock').textContent = st.locked ? '잠금 해제' : '잠금';
+    } else {
+      $('selEmpty').classList.remove('hidden');
+      $('selCtrl').classList.add('hidden');
+    }
+  }
+
+  function deselect(){ selSticker = null; selectSticker(null); renderStickers(); }
+
+  // click empty canvas to deselect
+  canvasEl.addEventListener('pointerdown', e=>{
+    if(e.target === canvasEl || e.target === stickerLayer) deselect();
+  });
+
+  const curSticker = ()=> S.stickers.find(s=>s.sid===selSticker);
+
+  $('iStkSize').addEventListener('input', e=>{
+    const st = curSticker(); if(!st) return;
+    st.size = +e.target.value/100; $('stkSizeVal').textContent = e.target.value; renderStickers();
+  });
+  $('iStkRot').addEventListener('input', e=>{
+    const st = curSticker(); if(!st) return;
+    st.rot = +e.target.value; $('stkRotVal').textContent = e.target.value; renderStickers();
+  });
+  $('stkFwd').addEventListener('click', ()=>{
+    const i = S.stickers.findIndex(s=>s.sid===selSticker);
+    if(i>-1 && i < S.stickers.length-1){ [S.stickers[i],S.stickers[i+1]]=[S.stickers[i+1],S.stickers[i]]; renderStickers(); }
+  });
+  $('stkBack').addEventListener('click', ()=>{
+    const i = S.stickers.findIndex(s=>s.sid===selSticker);
+    if(i>0){ [S.stickers[i],S.stickers[i-1]]=[S.stickers[i-1],S.stickers[i]]; renderStickers(); }
+  });
+  $('stkDel').addEventListener('click', ()=>{
+    const i = S.stickers.findIndex(s=>s.sid===selSticker);
+    if(i>-1){ S.stickers.splice(i,1); deselect(); }
+  });
+  $('stkDup').addEventListener('click', ()=>{
+    const st = curSticker(); if(!st) return;
+    const copy = Object.assign({}, st, { sid:'s'+(stkSeq++), xp:clamp(st.xp+4,0,100), yp:clamp(st.yp+4,0,100), locked:false });
+    S.stickers.push(copy); selSticker = copy.sid;
+    renderStickers(); selectSticker(copy.sid);
+  });
+  $('stkLock').addEventListener('click', ()=>{
+    const st = curSticker(); if(!st) return;
+    st.locked = !st.locked;
+    $('stkLock').textContent = st.locked ? '잠금 해제' : '잠금';
+    renderStickers();
+  });
+
+  // arrow-key nudge for the selected sticker
+  document.addEventListener('keydown', e=>{
+    if(!selSticker) return;
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if(/INPUT|SELECT|TEXTAREA/.test(tag)) return;
+    const st = curSticker(); if(!st || st.locked) return;
+    const step = e.shiftKey ? 2 : 0.4;
+    let used = true;
+    if(e.key==='ArrowLeft')      st.xp = clamp(st.xp-step,0,100);
+    else if(e.key==='ArrowRight')st.xp = clamp(st.xp+step,0,100);
+    else if(e.key==='ArrowUp')   st.yp = clamp(st.yp-step,0,100);
+    else if(e.key==='ArrowDown') st.yp = clamp(st.yp+step,0,100);
+    else used = false;
+    if(used){ e.preventDefault(); renderStickers(); }
+  });
+
+  $('stickerFile').addEventListener('change', e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ev=> addSticker('img', {data:ev.target.result});
+    reader.readAsDataURL(f);
+    e.target.value = '';
+  });
+
+  // text / tape / stamp stickers
+  $('addTextSticker').addEventListener('click', ()=>{
+    const t = ($('txtStickerInput').value || '').trim() || '내용';
+    addSticker('text', { text:t, color:'#ec7aa6', size:1.4 });
+    $('txtStickerInput').value = '';
+  });
+  $('addTape').addEventListener('click', ()=> addSticker('tape', { color:'#f6b8ce', rot:-4 }));
+  $('addStamp').addEventListener('click', ()=> addSticker('stamp', { text: S.date || 'DATE', color:'#ec7aa6', rot:-6 }));
+
+  $('stkText').addEventListener('input', e=>{
+    const st = curSticker(); if(!st) return;
+    st.text = e.target.value; renderStickers();
+  });
+  $('stkColor').addEventListener('input', e=>{
+    const st = curSticker(); if(!st) return;
+    st.color = e.target.value; renderStickers();
+  });
+
+  // ---------- export helpers ----------
+  function filteredDataURL(src){
+    return new Promise((resolve, reject)=>{
+      const im = new Image();
+      im.onload = ()=>{
+        const c = document.createElement('canvas');
+        c.width = im.naturalWidth; c.height = im.naturalHeight;
+        const ctx = c.getContext('2d');
+        try{ ctx.filter = photoFilterStr(); }catch(_){}
+        ctx.drawImage(im, 0, 0);
+        resolve(c.toDataURL('image/png'));
+      };
+      im.onerror = reject;
+      im.src = src;
+    });
+  }
+  function waitImg(el){
+    return new Promise(res=>{ if(el.complete) res(); else el.onload = ()=>res(); });
+  }
+  async function renderCanvasImage(transparent){
+    const node = $('canvas');
+    if(typeof html2canvas==='undefined'){ alert('저장 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); return null; }
+    // bake photo filter into the image so it shows in the export
+    const needBake = S.img && photoFilterStr() !== 'brightness(100%) contrast(100%)';
+    let baked = null;
+    if(needBake){
+      try{
+        baked = await filteredDataURL(S.img);
+        $('tImg').style.filter = 'none'; $('tImg').src = baked;
+        await waitImg($('tImg'));
+      }catch(_){ baked = null; }
+    }
+    node.classList.add('exporting');
+    if(transparent) node.classList.add('transparent-export');
+    let cv = null;
+    try{
+      cv = await html2canvas(node, {backgroundColor:null, scale:2, useCORS:true});
+    }catch(_){}
+    node.classList.remove('exporting');
+    if(transparent) node.classList.remove('transparent-export');
+    if(baked){ renderPreview(); }  // restore original src + css filter
+    return cv;
+  }
+
+  $('saveBtn').addEventListener('click', async ()=>{
+    const cv = await renderCanvasImage(false); if(!cv) return;
+    const a=document.createElement('a'); a.download='solsong.png'; a.href=cv.toDataURL('image/png'); a.click();
+  });
+  $('savePngBtn').addEventListener('click', async ()=>{
+    const cv = await renderCanvasImage(true); if(!cv) return;
+    const a=document.createElement('a'); a.download='solsong-transparent.png'; a.href=cv.toDataURL('image/png'); a.click();
+  });
+
+  $('copyBtn').addEventListener('click', async ()=>{
+    const cv = await renderCanvasImage(false); if(!cv) return;
+    try{
+      cv.toBlob(async blob=>{
+        try{
+          await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+          alert('이미지를 클립보드에 복사했어요. 붙여넣기로 사용하세요.');
+        }catch(_){ alert('이 브라우저에서는 클립보드 복사가 지원되지 않아요. "이미지로 저장"을 이용해 주세요.'); }
+      });
+    }catch(_){ alert('클립보드 복사가 지원되지 않는 환경이에요.'); }
+  });
+
+  // ---------- crisp barcode (no broken stripes) ----------
+  function buildBarcode(){
+    const el = $('barcode'); el.innerHTML = '';
+    const w = el.clientWidth || 270;
+    const pat = [2,1,3,1,2,2,1,3,2,1,1,2,3,1,2,1,3,2,1,2];
+    let used = 0, i = 0;
+    while(used < w){
+      const bw = pat[i % pat.length];
+      const bar = document.createElement('span');
+      bar.style.width = bw + 'px';
+      el.appendChild(bar);
+      used += bw + 2; i++;
+    }
+  }
+
+  // ---------- editor tabs ----------
+  document.querySelectorAll('.tab').forEach(t=>{
+    t.addEventListener('click', ()=>{
+      const name = t.dataset.tab;
+      document.querySelectorAll('.tab').forEach(x=> x.classList.toggle('active', x===t));
+      document.querySelectorAll('.tabpanel').forEach(p=> p.classList.toggle('hidden', p.dataset.panel!==name));
+    });
+  });
+
+  // ---------- scalloped ticket edges ----------
+  function paintNotches(){
+    const cv = $('canvas');
+    const cw = cv.clientWidth || 780, ch = cv.clientHeight || 430;
+    const grad = S.bgType === 'gradient';
+    const gradStr = 'linear-gradient(' + S.bgAngle + 'deg, ' + S.bg + ', ' + S.bg2 + ')';
+    ['edgeT','edgeB'].forEach(id=>{
+      const el = $(id); if(!el) return;
+      const top = id === 'edgeT';
+      Array.from(el.children).forEach(n=>{
+        if(grad){
+          const nx = parseFloat(n.style.left) || 0;
+          const x0 = 44 + nx - 4.5;
+          const y0 = top ? (14 - 4.5) : (ch - 4.5);
+          n.style.backgroundColor = '';
+          n.style.backgroundImage = gradStr;
+          n.style.backgroundRepeat = 'no-repeat';
+          n.style.backgroundSize = cw + 'px ' + ch + 'px';
+          n.style.backgroundPosition = (-x0) + 'px ' + (-y0) + 'px';
+        } else {
+          n.style.backgroundImage = 'none';
+          n.style.backgroundColor = S.bg;
+        }
+      });
+    });
+  }
+
+  function buildEdges(){
+    const w = $('ticket').offsetWidth || 310;
+    const gap = 15;
+    ['edgeT','edgeB'].forEach(id=>{
+      const el = $(id); el.innerHTML = '';
+      for(let x = gap/2; x < w; x += gap){
+        const n = document.createElement('span');
+        n.className = 'notch'; n.style.left = x + 'px';
+        el.appendChild(n);
+      }
+    });
+    paintNotches();
+  }
+
+  // ---------- theme presets ----------
+  const THEMES = [
+    {name:'분홍',     bgType:'solid',    bg:'#fbeef3', bg2:'#cdc7ec', bgAngle:135, accent:'#ec7aa6', infoFont:'sans',  topEdge:'scallop', bRight:'#ec7aa6', bRight2:'#f59ab7', bLeft:'#efe2e8'},
+    {name:'라벤더',   bgType:'gradient', bg:'#efeafc', bg2:'#cdc7ec', bgAngle:135, accent:'#8b7fe0', infoFont:'sans',  topEdge:'scallop', bRight:'#8b7fe0', bRight2:'#b3aae0', bLeft:'#ece8f7'},
+    {name:'미드나잇', bgType:'gradient', bg:'#4a3d7a', bg2:'#1c1c22', bgAngle:135, accent:'#7c4ddb', infoFont:'sans',  topEdge:'square',  bRight:'#5d6cf0', bRight2:'#8b5cf0', bLeft:'#4a4458'},
+    {name:'크림빈티지',bgType:'solid',   bg:'#f4ecdd', bg2:'#e6d9bf', bgAngle:135, accent:'#c98a5e', infoFont:'serif', topEdge:'scallop', bRight:'#c98a5e', bRight2:'#a9714a', bLeft:'#efe6d4'},
+    {name:'민트',     bgType:'gradient', bg:'#e3f6f0', bg2:'#bfe9dd', bgAngle:135, accent:'#5bb7a0', infoFont:'sans',  topEdge:'rounded', bRight:'#5bb7a0', bRight2:'#7fcbb8', bLeft:'#e3f0ec'}
+  ];
+  function applyTheme(t){
+    S.bgType=t.bgType; S.bg=t.bg; S.bg2=t.bg2; S.bgAngle=t.bgAngle;
+    S.accent=t.accent; S.infoFont=t.infoFont; S.topEdge=t.topEdge;
+    // recolor chat bubbles, keeping the two-tone grouping for right-side bubbles
+    const rights = [...new Set(S.messages.filter(m=>m.side==='right').map(m=>m.color))];
+    S.messages.forEach(m=>{
+      if(m.side==='left') m.color = t.bLeft;
+      else { const i = rights.indexOf(m.color); m.color = (i>=1) ? t.bRight2 : t.bRight; }
+    });
+    syncAllInputs(); renderMsgEditor(); renderPreview();
+  }
+  (function(){
+    const row = $('presetRow');
+    THEMES.forEach(t=>{
+      const b = document.createElement('button'); b.className='preset';
+      b.innerHTML = '<span class="sw"><i style="background:'+t.bg+'"></i><i style="background:'+t.bg2+'"></i><i style="background:'+t.accent+'"></i></span>'+t.name;
+      b.onclick = ()=> applyTheme(t);
+      row.appendChild(b);
+    });
+  })();
+
+  // ---------- init ----------
+  renderMsgEditor();
+  renderPreview();
+  renderStickers();
+  buildBarcode();
+  buildEdges();
+  window.addEventListener('resize', ()=>{ buildBarcode(); buildEdges(); });
+</script>
+</body>
+</html>
