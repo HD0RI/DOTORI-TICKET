@@ -68,9 +68,10 @@
   /* =========================================================
      PREVIEW CANVAS  (this is what exports to image)
      ========================================================= */
+  .canvas-fit{ position:relative; width:780px; max-width:100%; }
   .canvas{
     position:relative; overflow:hidden;
-    width:780px; max-width:100%; height:430px;
+    width:780px; height:430px; transform-origin:top left;
     background:#fbeef3; border-radius:20px;
     box-shadow:0 22px 50px -22px rgba(150,110,140,.45);
   }
@@ -101,7 +102,10 @@
   .ticket.top-square{ border-top-left-radius:0; border-top-right-radius:0; }
   .ticket-top{
     height:30px; background:var(--t-accent,#ec7aa6);
+    display:flex; align-items:center; justify-content:flex-end; padding-right:14px;
   }
+  .top-no{ font-size:11px; font-weight:700; letter-spacing:.18em;
+    font-family:var(--info-font,'Noto Sans KR',sans-serif); }
   .ticket-photo{
     position:relative; width:100%; aspect-ratio:1/1; background:#1c1c22;
     display:grid; place-items:center; overflow:hidden; touch-action:none;
@@ -129,9 +133,9 @@
 
   /* ---- chat: free-floating bubbles (no phone) ---- */
   .chat{ position:absolute; right:30px; top:26px; bottom:26px; left:54%;
-    display:flex; flex-direction:column; gap:8px; justify-content:center; overflow:hidden; }
+    display:flex; flex-direction:column; gap:8px; justify-content:center; }
   .chat.over{ left:294px; right:auto; width:300px; top:26px; bottom:26px; z-index:4; }
-  .chat.over .bubble{ box-shadow:0 3px 10px rgba(0,0,0,.22); }
+  .chat.shadow .bubble{ box-shadow:0 3px 10px rgba(0,0,0,.22); }
   .bubble{
     max-width:78%; padding:9px 15px; font-size:14px; font-weight:600;
     line-height:1.4; border-radius:18px; word-break:break-word; white-space:pre-wrap;
@@ -149,6 +153,7 @@
   .sticker.sel{ outline:2px dashed var(--lav-deep); outline-offset:4px; border-radius:4px; }
   .canvas.exporting .sticker.sel{ outline:none; }
   .sticker svg, .sticker img{ display:block; width:100%; height:100%; pointer-events:none; }
+  .sticker *{ pointer-events:none; }
 
   /* sticker palette in editor */
   .sticker-pal{ display:flex; flex-wrap:wrap; gap:8px; }
@@ -257,11 +262,11 @@
 
   /* text / tape / stamp stickers */
   .sticker .stk-text{ font-family:'Gaegu',cursive; font-weight:700; font-size:28px; white-space:nowrap;
-    color:#ec7aa6; text-shadow:0 1px 2px rgba(0,0,0,.12); }
+    line-height:1.15; color:#ec7aa6; text-shadow:0 1px 2px rgba(0,0,0,.12); }
   .sticker .stk-tape{ width:120px; height:34px; opacity:.78; border-radius:2px; }
   .sticker .stk-stamp{ border:2px solid #ec7aa6; color:#ec7aa6; border-radius:6px;
     padding:5px 10px; font-family:'Quicksand'; font-weight:700; font-size:14px; letter-spacing:.06em;
-    white-space:nowrap; background:rgba(255,255,255,.05); }
+    line-height:1.2; white-space:nowrap; background:rgba(255,255,255,.05); }
 
   /* transparent export */
   .canvas.exporting{ border-radius:0 !important; box-shadow:none !important; }
@@ -307,6 +312,7 @@
 
     <!-- ===== PREVIEW (exportable) ===== -->
     <div class="stage">
+      <div class="canvas-fit" id="canvasFit">
       <div class="canvas" id="canvas">
         <div class="bg-fx" id="fxPattern"></div>
         <div class="bg-fx" id="fxTexture"></div>
@@ -314,7 +320,7 @@
         <!-- ticket -->
         <div class="ticket-rot" id="ticketRot">
         <div class="ticket" id="ticket">
-          <div class="ticket-top" id="tTop"></div>
+          <div class="ticket-top" id="tTop"><span class="top-no" id="tTopNo"></span></div>
           <div class="ticket-photo" id="tPhoto">
             <span class="ph">Add a photo</span>
             <div class="imgwrap" id="tWrap"><img id="tImg" alt=""></div>
@@ -338,7 +344,8 @@
         <div class="sticker-layer" id="stickerLayer"></div>
         <div class="guide guide-v" id="guideV"></div>
         <div class="guide guide-h" id="guideH"></div>
-      </div>
+      </div><!-- /canvas -->
+      </div><!-- /canvas-fit -->
     </div>
 
     <!-- ===== EDITOR ===== -->
@@ -472,6 +479,12 @@
           <label class="fld"><span>제목</span><input type="text" id="iVenue" value="MARIGOLD"></label>
         </div>
         <label class="fld"><span>티켓 번호</span><input type="text" id="iNo" value="NO. 0001"></label>
+        <label class="fld"><span>번호 위치</span>
+          <select id="iNoPos">
+            <option value="stub">아래 (바코드 옆)</option>
+            <option value="top">상단</option>
+          </select>
+        </label>
         <label class="fld"><span>정보 글꼴</span>
           <select id="iInfoFont">
             <option value="sans">고딕</option>
@@ -499,6 +512,11 @@
             <option value="over">티켓 위에 겹치기</option>
           </select>
         </label>
+        <div class="row">
+          <label class="fld" style="flex-direction:row;align-items:center;gap:7px"><input type="checkbox" id="iChatShadow" style="width:auto" checked><span>그림자</span></label>
+          <label class="fld" style="flex-direction:row;align-items:center;gap:7px"><input type="checkbox" id="iChatOutline" style="width:auto"><span>외곽선</span></label>
+        </div>
+        <label class="fld"><span>외곽선 색</span><input type="color" id="iOutlineColor" value="#ffffff"></label>
         <div id="msgList"></div>
         <button class="add-msg" id="addMsg">+ 말풍선 추가</button>
       </div>
@@ -558,8 +576,9 @@
     texture:{type:'none', color:'#ec7aa6', amount:55, opacity:40},
     overlay:{type:'none', color:'#ffd84d', count:18, size:14, opacity:80, rotate:180, spread:100},
     date:'20XX.12.24',
-    venue:'MARIGOLD', no:'NO. 0001', accent:'#ec7aa6', img:null, rot:-5,
+    venue:'MARIGOLD', no:'NO. 0001', noPos:'stub', accent:'#ec7aa6', img:null, rot:-5,
     infoFont:'sans', topEdge:'scallop', chatPos:'side',
+    chatShadow:true, chatOutline:false, chatOutlineColor:'#ffffff',
     imgZoom:1, fx:0, fy:0, imgRot:0, natW:0, natH:0,
     photoFilter:'none', bright:100, contrast:100,
     messages:[
@@ -747,7 +766,16 @@
     paintNotches();
     $('pDate').textContent    = S.date;
     $('pVenue').textContent   = S.venue;
-    $('pNo').textContent      = S.no;
+    if(S.noPos === 'top'){
+      $('tTopNo').textContent = S.no;
+      $('tTopNo').style.color = isLight(S.accent) ? '#5b4636' : '#fff';
+      $('pNo').textContent = '';
+      $('pNo').style.display = 'none';
+    } else {
+      $('tTopNo').textContent = '';
+      $('pNo').textContent = S.no;
+      $('pNo').style.display = '';
+    }
     $('tTop').style.setProperty('--t-accent', S.accent);
     $('ticketRot').style.setProperty('--t-rot', S.rot + 'deg');
     const tk = $('ticket');
@@ -777,12 +805,14 @@
 
     const chat = $('chat'); chat.innerHTML = '';
     chat.classList.toggle('over', S.chatPos === 'over');
+    chat.classList.toggle('shadow', !!S.chatShadow);
     S.messages.forEach(m=>{
       const b = document.createElement('div');
       b.className = 'bubble ' + m.side;
       b.textContent = m.text || ' ';
       b.style.background = m.color;
-      b.style.color = isLight(m.color) ? '#333' : '#fff';
+      b.style.color = m.textColor || (isLight(m.color) ? '#333' : '#fff');
+      b.style.border = S.chatOutline ? ('1.5px solid ' + S.chatOutlineColor) : 'none';
       chat.appendChild(b);
     });
   }
@@ -800,26 +830,25 @@
       sel.onchange = e=>{ S.messages[i].side = e.target.value; renderPreview(); };
 
       const col = document.createElement('input'); col.type='color'; col.value=m.color;
+      col.title='말풍선 색';
       col.oninput = e=>{ S.messages[i].color = e.target.value; renderPreview(); };
+
+      const txtCol = document.createElement('input'); txtCol.type='color';
+      txtCol.value = m.textColor || (isLight(m.color) ? '#333333' : '#ffffff');
+      txtCol.title='글자 색';
+      txtCol.oninput = e=>{ S.messages[i].textColor = e.target.value; renderPreview(); };
 
       const del = document.createElement('button'); del.className='del'; del.textContent='×';
       del.title='삭제';
       del.onclick = ()=>{ S.messages.splice(i,1); renderMsgEditor(); renderPreview(); };
 
-      top.append(sel, col, del);
+      top.append(sel, col, txtCol, del);
 
       const ta = document.createElement('textarea');
       ta.value = m.text; ta.placeholder='내용 입력…';
       ta.oninput = e=>{ S.messages[i].text = e.target.value; renderPreview(); };
 
-      const sw = document.createElement('div'); sw.className='swatches';
-      PRESETS.forEach(c=>{
-        const s=document.createElement('span'); s.className='swatch'; s.style.background=c;
-        s.onclick=()=>{ S.messages[i].color=c; col.value=c; renderPreview(); };
-        sw.appendChild(s);
-      });
-
-      wrap.append(top, ta, sw);
+      wrap.append(top, ta);
       list.appendChild(wrap);
     });
   }
@@ -865,6 +894,10 @@
 
   bind('iDate','date'); bind('iVenue','venue'); bind('iNo','no'); bind('tAccent','accent');
   bind('iInfoFont','infoFont'); bind('iTopEdge','topEdge'); bind('iChatPos','chatPos');
+  bind('iNoPos','noPos','value','change');
+  bind('iChatShadow','chatShadow','checked','change');
+  bind('iChatOutline','chatOutline','checked','change');
+  bind('iOutlineColor','chatOutlineColor');
 
   $('iRot').addEventListener('input', e=>{
     S.rot = +e.target.value; $('rotVal').textContent = e.target.value; renderPreview();
@@ -961,6 +994,9 @@
     $('ovSpread').value=S.overlay.spread; $('ovSpreadVal').textContent=S.overlay.spread;
     $('iDate').value=S.date; $('iVenue').value=S.venue; $('iNo').value=S.no;
     $('iInfoFont').value=S.infoFont; $('iTopEdge').value=S.topEdge; $('iChatPos').value=S.chatPos;
+    $('iNoPos').value=S.noPos;
+    $('iChatShadow').checked=!!S.chatShadow; $('iChatOutline').checked=!!S.chatOutline;
+    $('iOutlineColor').value=S.chatOutlineColor;
     $('tAccent').value=S.accent;
     $('iRot').value=S.rot; $('rotVal').textContent=S.rot;
     $('iFilter').value=S.photoFilter;
@@ -1061,40 +1097,44 @@
   }
 
   function attachStickerDrag(el, st){
-    let dragging=false, lastX=0, lastY=0;
     el.addEventListener('pointerdown', e=>{
       e.stopPropagation();
-      selSticker = st.sid; selectSticker(st.sid); renderStickers();
+      // select WITHOUT rebuilding the DOM, so this element keeps the gesture
+      selSticker = st.sid; selectSticker(st.sid);
+      stickerLayer.querySelectorAll('.sticker').forEach(n=>
+        n.classList.toggle('sel', n.dataset.sid===st.sid));
       if(st.locked) return;  // selectable but not draggable
-      const cur = stickerLayer.querySelector('[data-sid="'+st.sid+'"]');
-      dragging=true; lastX=e.clientX; lastY=e.clientY;
-      cur.classList.add('dragging');
-      try{ cur.setPointerCapture(e.pointerId); }catch(_){}
-      cur.addEventListener('pointermove', onMove);
-      cur.addEventListener('pointerup', onUp);
-      cur.addEventListener('pointercancel', onUp);
+      e.preventDefault();
+      const r = canvasEl.getBoundingClientRect();
+      const startX = e.clientX, startY = e.clientY;
+      const startXp = st.xp, startYp = st.yp;
+      el.classList.add('dragging');
+
       function onMove(ev){
-        if(!dragging) return;
-        const r = canvasEl.getBoundingClientRect();
-        let nx = clamp(st.xp + (ev.clientX-lastX)/r.width*100, 0, 100);
-        let ny = clamp(st.yp + (ev.clientY-lastY)/r.height*100, 0, 100);
-        // snap to center (within 2%)
+        // absolute delta from the press point — no drift, no lost capture
+        let nx = clamp(startXp + (ev.clientX - startX) / r.width  * 100, 0, 100);
+        let ny = clamp(startYp + (ev.clientY - startY) / r.height * 100, 0, 100);
         const snapV = Math.abs(nx-50) < 2, snapH = Math.abs(ny-50) < 2;
         if(snapV) nx = 50;
         if(snapH) ny = 50;
         $('guideV').classList.toggle('on', snapV);
         $('guideH').classList.toggle('on', snapH);
         st.xp = nx; st.yp = ny;
-        lastX=ev.clientX; lastY=ev.clientY;
-        cur.style.left = st.xp + '%'; cur.style.top = st.yp + '%';
+        el.style.left = nx + '%'; el.style.top = ny + '%';
+        ev.preventDefault();
       }
       function onUp(){
-        dragging=false; cur.classList.remove('dragging');
+        el.classList.remove('dragging');
         $('guideV').classList.remove('on'); $('guideH').classList.remove('on');
-        cur.removeEventListener('pointermove', onMove);
-        cur.removeEventListener('pointerup', onUp);
-        cur.removeEventListener('pointercancel', onUp);
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
       }
+      // listen on the whole document so moves are caught even if the finger
+      // leaves the (small) sticker or pointer-capture is unavailable
+      document.addEventListener('pointermove', onMove, {passive:false});
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
     });
   }
 
@@ -1236,12 +1276,15 @@
       }catch(_){ baked = null; }
     }
     node.classList.add('exporting');
+    const prevTransform = node.style.transform;
+    node.style.transform = 'none';
     if(transparent) node.classList.add('transparent-export');
     let cv = null;
     try{
       cv = await html2canvas(node, {backgroundColor:null, scale:2, useCORS:true});
     }catch(_){}
     node.classList.remove('exporting');
+    node.style.transform = prevTransform;
     if(transparent) node.classList.remove('transparent-export');
     if(baked){ renderPreview(); }  // restore original src + css filter
     return cv;
@@ -1339,7 +1382,11 @@
     {name:'라벤더',   bgType:'gradient', bg:'#efeafc', bg2:'#cdc7ec', bgAngle:135, accent:'#8b7fe0', infoFont:'sans',  topEdge:'scallop', bRight:'#8b7fe0', bRight2:'#b3aae0', bLeft:'#ece8f7'},
     {name:'미드나잇', bgType:'gradient', bg:'#4a3d7a', bg2:'#1c1c22', bgAngle:135, accent:'#7c4ddb', infoFont:'sans',  topEdge:'square',  bRight:'#5d6cf0', bRight2:'#8b5cf0', bLeft:'#4a4458'},
     {name:'크림빈티지',bgType:'solid',   bg:'#f4ecdd', bg2:'#e6d9bf', bgAngle:135, accent:'#c98a5e', infoFont:'serif', topEdge:'scallop', bRight:'#c98a5e', bRight2:'#a9714a', bLeft:'#efe6d4'},
-    {name:'민트',     bgType:'gradient', bg:'#e3f6f0', bg2:'#bfe9dd', bgAngle:135, accent:'#5bb7a0', infoFont:'sans',  topEdge:'rounded', bRight:'#5bb7a0', bRight2:'#7fcbb8', bLeft:'#e3f0ec'}
+    {name:'복숭컬러', bgType:'gradient', bg:'#fdf4cf', bg2:'#cdeee4', bgAngle:135, accent:'#2bb6a6', infoFont:'sans',  topEdge:'scallop', bRight:'#2bb6a6', bRight2:'#5fcdbf', bLeft:'#fdeeb0'},
+    {name:'민트',     bgType:'gradient', bg:'#e3f6f0', bg2:'#bfe9dd', bgAngle:135, accent:'#5bb7a0', infoFont:'sans',  topEdge:'rounded', bRight:'#5bb7a0', bRight2:'#7fcbb8', bLeft:'#e3f0ec'},
+    {name:'시로릴리', bgType:'gradient', bg:'#fce4ef', bg2:'#d6e4fb', bgAngle:135, accent:'#5b8def', infoFont:'sans',  topEdge:'scallop', bRight:'#5b8def', bRight2:'#85a9f3', bLeft:'#fbdbe8'},
+    {name:'마리골드', bgType:'gradient', bg:'#ee4444', bg2:'#ffe07a', bgAngle:135, accent:'#e12b2b', infoFont:'sans',  topEdge:'scallop', bRight:'#e12b2b', bRight2:'#ef5d57', bLeft:'#ffe39e'},
+    {name:'체리레몬', bgType:'gradient', bg:'#ffe0e6', bg2:'#fff1c2', bgAngle:135, accent:'#ef6f8e', infoFont:'sans',  topEdge:'scallop', bRight:'#ef6f8e', bRight2:'#f59ab0', bLeft:'#fff0bf'}
   ];
   function applyTheme(t){
     S.bgType=t.bgType; S.bg=t.bg; S.bg2=t.bg2; S.bgAngle=t.bgAngle;
@@ -1368,7 +1415,18 @@
   renderStickers();
   buildBarcode();
   buildEdges();
-  window.addEventListener('resize', ()=>{ buildBarcode(); buildEdges(); });
+  function fitCanvas(){
+    const fit = $('canvasFit'), cv = $('canvas'); if(!fit||!cv) return;
+    const stage = fit.parentElement;
+    const cs = getComputedStyle(stage);
+    const availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const scale = Math.min(1, availW / 780);
+    cv.style.transform = scale < 1 ? 'scale(' + scale + ')' : 'none';
+    fit.style.height = (430 * scale) + 'px';
+  }
+
+  window.addEventListener('resize', ()=>{ buildBarcode(); buildEdges(); fitCanvas(); });
+  fitCanvas();
 </script>
 </body>
 </html>
