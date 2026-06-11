@@ -153,6 +153,7 @@
   .sticker.sel{ outline:2px dashed var(--lav-deep); outline-offset:4px; border-radius:4px; }
   .canvas.exporting .sticker.sel{ outline:none; }
   .sticker svg, .sticker img{ display:block; width:100%; height:100%; pointer-events:none; }
+  .sticker img{ object-fit:contain; }
   .sticker *{ pointer-events:none; }
 
   /* sticker palette in editor */
@@ -883,7 +884,12 @@
 
       const ta = document.createElement('textarea');
       ta.value = m.text; ta.placeholder='내용 입력…';
-      ta.oninput = e=>{ S.messages[i].text = e.target.value; renderPreview(); };
+      ta.oninput = e=>{
+        S.messages[i].text = e.target.value;
+        // update just this bubble's text — avoids a full re-render that breaks IME (한글) composition
+        const bub = $('chat').children[i];
+        if(bub) bub.textContent = e.target.value || ' ';
+      };
 
       wrap.append(top, ta);
       list.appendChild(wrap);
@@ -1129,7 +1135,13 @@
       el.dataset.sid = st.sid;
       el.style.zIndex = idx + 1;
       if(st.kind==='svg'){ el.style.width='70px'; el.style.height='70px'; }
-      else if(st.kind==='img'){ el.style.width='90px'; el.style.height='90px'; }
+      else if(st.kind==='img'){
+        const base = 90, r = st.ratio || 1;        // r = width/height of original
+        let w = base, h = base;
+        if(r >= 1){ w = base; h = base / r; }       // wide image
+        else      { h = base; w = base * r; }       // tall image
+        el.style.width = w + 'px'; el.style.height = h + 'px';
+      }
       else { el.style.width=''; el.style.height=''; }  // text/tape/stamp size to content
       el.style.left = st.xp + '%'; el.style.top = st.yp + '%';
       el.style.transform = 'translate(-50%,-50%) rotate(' + st.rot + 'deg) scale(' + st.size + ')';
@@ -1263,7 +1275,13 @@
   $('stickerFile').addEventListener('change', e=>{
     const f=e.target.files[0]; if(!f) return;
     const reader = new FileReader();
-    reader.onload = ev=> addSticker('img', {data:ev.target.result});
+    reader.onload = ev=>{
+      const data = ev.target.result;
+      const im = new Image();
+      im.onload = ()=> addSticker('img', { data, ratio: im.naturalWidth / im.naturalHeight });
+      im.onerror = ()=> addSticker('img', { data });
+      im.src = data;
+    };
     reader.readAsDataURL(f);
     e.target.value = '';
   });
@@ -1426,7 +1444,7 @@
     {name:'미드나잇', bgType:'gradient', bg:'#4a3d7a', bg2:'#1c1c22', bgAngle:135, accent:'#7c4ddb', infoFont:'sans',  topEdge:'square',  bRight:'#5d6cf0', bRight2:'#8b5cf0', bLeft:'#4a4458'},
     {name:'크림빈티지',bgType:'solid',   bg:'#f4ecdd', bg2:'#e6d9bf', bgAngle:135, accent:'#c98a5e', infoFont:'serif', topEdge:'scallop', bRight:'#c98a5e', bRight2:'#a9714a', bLeft:'#efe6d4'},
     {name:'복숭컬러', bgType:'gradient', bg:'#fdf4cf', bg2:'#cdeee4', bgAngle:135, accent:'#2bb6a6', infoFont:'sans',  topEdge:'scallop', bRight:'#2bb6a6', bRight2:'#5fcdbf', bLeft:'#fdeeb0'},
-    {name:'민트',     bgType:'gradient', bg:'#e3f6f0', bg2:'#bfe9dd', bgAngle:135, accent:'#5bb7a0', infoFont:'sans',  topEdge:'rounded', bRight:'#5bb7a0', bRight2:'#7fcbb8', bLeft:'#e3f0ec'},
+    {name:'로제',     bgType:'gradient', bg:'#efd9c4', bg2:'#fbe7c6', bgAngle:135, accent:'#3a6fc0', infoFont:'sans',  topEdge:'scallop', bRight:'#3a6fc0', bRight2:'#6fa3e0', bLeft:'#f3e2d0'},
     {name:'시로릴리', bgType:'gradient', bg:'#fce4ef', bg2:'#d6e4fb', bgAngle:135, accent:'#5b8def', infoFont:'sans',  topEdge:'scallop', bRight:'#5b8def', bRight2:'#85a9f3', bLeft:'#fbdbe8'},
     {name:'마리골드', bgType:'gradient', bg:'#ee4444', bg2:'#ffe07a', bgAngle:135, accent:'#e12b2b', infoFont:'sans',  topEdge:'scallop', bRight:'#e12b2b', bRight2:'#ef5d57', bLeft:'#ffe39e'},
     {name:'레몬소다', bgType:'gradient', bg:'#fff3c4', bg2:'#cfe0fb', bgAngle:135, accent:'#4f8cf0', infoFont:'sans',  topEdge:'scallop', bRight:'#4f8cf0', bRight2:'#7aa8f3', bLeft:'#fff0bf'}
