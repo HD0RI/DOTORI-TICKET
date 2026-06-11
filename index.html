@@ -199,6 +199,9 @@
     color:var(--lav-deep); font-weight:700;
   }
   .subhead{ font-size:11.5px; font-weight:700; color:var(--ink-soft); margin:14px 0 9px; }
+  .collapser{ cursor:pointer; display:flex; align-items:center; justify-content:space-between; user-select:none; }
+  .collapser .caret{ font-size:10px; transition:transform .15s ease; -webkit-text-transform:none; text-transform:none; }
+  .collapser.closed .caret{ transform:rotate(-90deg); }
   .row{ display:flex; gap:10px; }
   .row > *{ flex:1; }
   label.fld{ display:block; margin-bottom:11px; }
@@ -254,8 +257,51 @@
   .swatch{ width:26px; height:26px; border-radius:7px; cursor:pointer; border:2px solid #fff; box-shadow:0 0 0 1px var(--line-2); }
 
   /* theme presets */
-  .preset-row{ display:flex; gap:8px; flex-wrap:wrap; }
-  .preset{ flex:1 1 70px; border:1px solid var(--line-2); border-radius:10px; padding:8px 6px;
+  .preset-row{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .preset-row.hidden{ display:none; }
+
+  /* intro modals */
+  .modal-back{ position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center;
+    background:rgba(40,30,45,.5); backdrop-filter:blur(3px); padding:20px; }
+  .modal-back.hidden{ display:none; }
+  .modal{ width:100%; max-width:380px; background:#fff; border-radius:18px; padding:24px 22px 20px;
+    box-shadow:0 24px 60px -16px rgba(80,50,80,.5); animation:modalPop .2s ease; }
+  .modal.hidden{ display:none; }
+  @keyframes modalPop{ from{ transform:translateY(8px) scale(.98); opacity:0; } to{ transform:none; opacity:1; } }
+  .modal h2{ margin:0 0 14px; font-family:'Quicksand','Noto Sans KR',sans-serif; font-size:18px; color:var(--lav-deep); }
+  .modal-body{ font-size:13.5px; line-height:1.6; color:var(--ink); }
+  .modal-body p{ margin:0 0 8px; }
+  .modal-body p.warn{ margin-top:12px; font-weight:700; color:#d2455f; }
+  .modal-body ul{ margin:0; padding-left:18px; }
+  .modal-body li{ margin-bottom:7px; }
+  .modal-body li b{ color:var(--lav-deep); }
+  .modal-btn{ margin-top:18px; width:100%; padding:12px; border:none; border-radius:12px; cursor:pointer;
+    background:var(--pink,#ec7aa6); color:#fff; font-family:'Quicksand','Noto Sans KR',sans-serif;
+    font-weight:700; font-size:14px; }
+  .modal-btn:hover{ filter:brightness(1.05); }
+  #noticeModal{ text-align:center; }
+
+  /* spotlight guide tour */
+  .tour{ position:fixed; inset:0; z-index:1100; pointer-events:auto; }
+  .tour.hidden{ display:none; }
+  .tour-hole{ position:absolute; border-radius:12px; border:2px solid #fff;
+    box-shadow:0 0 0 9999px rgba(16,11,20,.72); transition:all .25s ease; pointer-events:none; }
+  .tour-tip{ position:absolute; width:300px; max-width:calc(100vw - 24px); background:#fff;
+    border-radius:14px; padding:15px 16px 12px; box-shadow:0 16px 40px -10px rgba(20,12,24,.6);
+    transition:left .25s ease, top .25s ease; }
+  .tour-tip h3{ margin:0 0 6px; font-family:'Quicksand','Noto Sans KR',sans-serif;
+    font-size:15px; color:var(--lav-deep); }
+  .tour-tip p{ margin:0; font-size:13px; line-height:1.55; color:var(--ink); }
+  .tour-foot{ display:flex; align-items:center; justify-content:space-between; margin-top:13px; gap:8px; }
+  .tour-stepno{ font-size:11px; letter-spacing:.08em; color:var(--ink-soft); }
+  .tour-btns{ display:flex; gap:6px; }
+  .tour-btns button{ border:none; border-radius:9px; cursor:pointer; font-weight:700;
+    font-size:12px; padding:7px 12px; font-family:'Quicksand','Noto Sans KR',sans-serif; }
+  .tour-skip{ background:transparent; color:var(--ink-soft); }
+  .tour-prev{ background:#ece8f1; color:var(--ink); }
+  .tour-prev:disabled{ opacity:.4; cursor:default; }
+  .tour-next{ background:var(--pink,#ec7aa6); color:#fff; }
+  .preset{ border:1px solid var(--line-2); border-radius:10px; padding:8px 6px;
     background:#fff; cursor:pointer; font-family:'Quicksand'; font-weight:600; font-size:12px; color:var(--ink); }
   .preset:hover{ border-color:var(--pink); }
   .preset .sw{ display:flex; gap:3px; justify-content:center; margin-bottom:5px; }
@@ -371,7 +417,7 @@
 
       <div class="tabpanel" data-panel="ticket">
       <div class="group">
-        <h3>테마 프리셋</h3>
+        <h3 class="collapser" id="presetToggle">테마 프리셋<span class="caret">▾</span></h3>
         <div class="preset-row" id="presetRow"></div>
       </div>
       <div class="group">
@@ -593,6 +639,36 @@
       </div><!-- /sticker panel -->
     </aside>
 
+  </div>
+
+  <!-- intro modals -->
+  <div class="modal-back" id="modalBack">
+    <div class="modal" id="noticeModal">
+      <h2>안내</h2>
+      <div class="modal-body">
+        <p>완성한 이미지는 개인 소장·공유 용도로 즐겨주시고,<br>출처(ⓒS0NG_CMS) 표기는 지워지지 않습니다.</p>
+        <p>해당 사이트는 별도로 이미지를 저장하지 않습니다.</p>
+        <p class="warn">악의적 사용을 금지합니다.</p>
+      </div>
+      <button class="modal-btn" id="noticeOk">확인</button>
+    </div>
+  </div>
+
+  <!-- spotlight guide tour -->
+  <div class="tour hidden" id="tour">
+    <div class="tour-hole" id="tourHole"></div>
+    <div class="tour-tip" id="tourTip">
+      <h3 id="tourTitle"></h3>
+      <p id="tourText"></p>
+      <div class="tour-foot">
+        <span class="tour-stepno" id="tourStep"></span>
+        <div class="tour-btns">
+          <button class="tour-skip" id="tourSkip">건너뛰기</button>
+          <button class="tour-prev" id="tourPrev">이전</button>
+          <button class="tour-next" id="tourNext">다음</button>
+        </div>
+      </div>
+    </div>
   </div>
 
 <script>
@@ -1439,15 +1515,17 @@
 
   // ---------- theme presets ----------
   const THEMES = [
-    {name:'분홍',     bgType:'solid',    bg:'#fbeef3', bg2:'#cdc7ec', bgAngle:135, accent:'#ec7aa6', infoFont:'sans',  topEdge:'scallop', bRight:'#ec7aa6', bRight2:'#f59ab7', bLeft:'#efe2e8'},
+    {name:'댄일',     bgType:'gradient', bg:'#f6bcc8', bg2:'#a3abe8', bgAngle:135, accent:'#7d8ca0', infoFont:'sans',  topEdge:'scallop', bRight:'#7d8ca0', bRight2:'#a3abe8', bLeft:'#f7d6dd'},
     {name:'라벤더',   bgType:'gradient', bg:'#efeafc', bg2:'#cdc7ec', bgAngle:135, accent:'#8b7fe0', infoFont:'sans',  topEdge:'scallop', bRight:'#8b7fe0', bRight2:'#b3aae0', bLeft:'#ece8f7'},
-    {name:'미드나잇', bgType:'gradient', bg:'#4a3d7a', bg2:'#1c1c22', bgAngle:135, accent:'#7c4ddb', infoFont:'sans',  topEdge:'square',  bRight:'#5d6cf0', bRight2:'#8b5cf0', bLeft:'#4a4458'},
-    {name:'크림빈티지',bgType:'solid',   bg:'#f4ecdd', bg2:'#e6d9bf', bgAngle:135, accent:'#c98a5e', infoFont:'serif', topEdge:'scallop', bRight:'#c98a5e', bRight2:'#a9714a', bLeft:'#efe6d4'},
+    {name:'트리카나', bgType:'gradient', bg:'#4a3d7a', bg2:'#1c1c22', bgAngle:135, accent:'#7c4ddb', infoFont:'sans',  topEdge:'square',  bRight:'#5d6cf0', bRight2:'#8b5cf0', bLeft:'#4a4458'},
+    {name:'단류',     bgType:'gradient', bg:'#e83a3a', bg2:'#7e3535', bgAngle:135, accent:'#3d3d42', infoFont:'sans',  topEdge:'scallop', bRight:'#3d3d42', bRight2:'#5a5a62', bLeft:'#f3dcdc'},
     {name:'복숭컬러', bgType:'gradient', bg:'#fdf4cf', bg2:'#cdeee4', bgAngle:135, accent:'#2bb6a6', infoFont:'sans',  topEdge:'scallop', bRight:'#2bb6a6', bRight2:'#5fcdbf', bLeft:'#fdeeb0'},
     {name:'로제',     bgType:'gradient', bg:'#efd9c4', bg2:'#fbe7c6', bgAngle:135, accent:'#3a6fc0', infoFont:'sans',  topEdge:'scallop', bRight:'#3a6fc0', bRight2:'#6fa3e0', bLeft:'#f3e2d0'},
     {name:'시로릴리', bgType:'gradient', bg:'#fce4ef', bg2:'#d6e4fb', bgAngle:135, accent:'#5b8def', infoFont:'sans',  topEdge:'scallop', bRight:'#5b8def', bRight2:'#85a9f3', bLeft:'#fbdbe8'},
     {name:'마리골드', bgType:'gradient', bg:'#ee4444', bg2:'#ffe07a', bgAngle:135, accent:'#e12b2b', infoFont:'sans',  topEdge:'scallop', bRight:'#e12b2b', bRight2:'#ef5d57', bLeft:'#ffe39e'},
-    {name:'레몬소다', bgType:'gradient', bg:'#fff3c4', bg2:'#cfe0fb', bgAngle:135, accent:'#4f8cf0', infoFont:'sans',  topEdge:'scallop', bRight:'#4f8cf0', bRight2:'#7aa8f3', bLeft:'#fff0bf'}
+    {name:'레몬소다', bgType:'gradient', bg:'#fff3c4', bg2:'#cfe0fb', bgAngle:135, accent:'#4f8cf0', infoFont:'sans',  topEdge:'scallop', bRight:'#4f8cf0', bRight2:'#7aa8f3', bLeft:'#fff0bf'},
+    {name:'B2W2',     bgType:'gradient', bg:'#000000', bg2:'#ffffff', bgAngle:135, accent:'#41cdff', infoFont:'sans',  topEdge:'square',  bRight:'#41cdff', bRight2:'#1a1a1a', bLeft:'#ffffff'},
+    {name:'셴한',     bgType:'gradient', bg:'#141414', bg2:'#ffd400', bgAngle:135, accent:'#e21f1f', infoFont:'sans',  topEdge:'square',  bRight:'#e21f1f', bRight2:'#141414', bLeft:'#ffe89a'}
   ];
   function applyTheme(t){
     S.bgType=t.bgType; S.bg=t.bg; S.bg2=t.bg2; S.bgAngle=t.bgAngle;
@@ -1469,6 +1547,69 @@
       row.appendChild(b);
     });
   })();
+
+  $('presetToggle').addEventListener('click', ()=>{
+    $('presetRow').classList.toggle('hidden');
+    $('presetToggle').classList.toggle('closed');
+  });
+
+  // intro: notice -> spotlight guide tour
+  const TOUR = [
+    {sel:'.stage',        tab:null,      t:'미리보기', x:'완성 결과가 여기에 실시간으로 보여요. 저장하면 이 화면이 그대로 이미지가 됩니다.'},
+    {sel:'.tabs',         tab:null,      t:'편집 탭', x:'티켓 · 채팅 · 스티커 탭으로 편집할 항목을 전환해요.'},
+    {sel:'#ticketUpload', tab:'ticket',  t:'사진 올리기', x:'여기로 사진을 넣고, 미리보기의 사진을 드래그·휠로 위치와 크기를 맞춰요.'},
+    {sel:'#iFilter',      tab:'ticket',  t:'사진 필터', x:'흑백·세피아·비비드·웜·쿨 등 필터와 밝기·대비·채도·색조·흐림 슬라이더가 여기 있어요.'},
+    {sel:'#presetToggle', tab:'ticket',  t:'테마 프리셋', x:'누르면 펼쳐져요. 배경·티켓·말풍선 색을 한 번에 바꿀 수 있어요.'},
+    {sel:'#patType',      tab:'ticket',  t:'배경 효과', x:'패턴 · 질감/빛 · 오버레이를 각각 켜고 색·세기·갯수를 조절해요.'},
+    {sel:'#addMsg',       tab:'chat',    t:'채팅 말풍선', x:'말풍선을 추가하고 좌/우, 말풍선·글자 색, 그림자·외곽선을 설정해요.'},
+    {sel:'#stickerPal',   tab:'sticker', t:'스티커', x:'모양·이미지·글자·테이프·도장을 추가해 미리보기에서 드래그로 배치해요.'},
+    {sel:'#saveBtn',      tab:null,      t:'저장', x:'완성하면 여기서 이미지로 저장하거나 투명 PNG로 내려받아요. 작업 저장/불러오기로 이어서도 가능해요.'}
+  ];
+  let tourStep = 0;
+  function positionTour(el, s){
+    const hole=$('tourHole'), tip=$('tourTip');
+    $('tourTitle').textContent = s.t;
+    $('tourText').textContent = s.x;
+    $('tourStep').textContent = (tourStep+1)+' / '+TOUR.length;
+    $('tourPrev').disabled = tourStep===0;
+    $('tourNext').textContent = (tourStep===TOUR.length-1) ? '완료' : '다음';
+    const r = el ? el.getBoundingClientRect() : null;
+    const pad = 8;
+    if(r && r.width){
+      hole.style.opacity = 1;
+      hole.style.left = (r.left-pad)+'px'; hole.style.top = (r.top-pad)+'px';
+      hole.style.width = (r.width+pad*2)+'px'; hole.style.height = (r.height+pad*2)+'px';
+    } else { hole.style.opacity = 0; }
+    const tipW = Math.min(300, window.innerWidth-24);
+    tip.style.width = tipW+'px';
+    const th = tip.offsetHeight || 150;
+    let top, left;
+    if(r && r.width){
+      top = r.bottom + 12;
+      if(top + th > window.innerHeight - 12) top = Math.max(12, r.top - th - 12);
+      left = r.left + r.width/2 - tipW/2;
+    } else { top = (window.innerHeight-th)/2; left = (window.innerWidth-tipW)/2; }
+    left = Math.max(12, Math.min(left, window.innerWidth - tipW - 12));
+    tip.style.left = left+'px'; tip.style.top = top+'px';
+  }
+  function showTourStep(){
+    const s = TOUR[tourStep];
+    if(s.tab){ const tb=document.querySelector('.tab[data-tab="'+s.tab+'"]'); if(tb) tb.click(); }
+    const el = document.querySelector(s.sel);
+    if(el) el.scrollIntoView({block:'center'});
+    setTimeout(()=> positionTour(el, s), 70);
+  }
+  function endTour(){ $('tour').classList.add('hidden'); }
+  $('noticeOk').addEventListener('click', ()=>{
+    $('modalBack').classList.add('hidden');
+    tourStep = 0; $('tour').classList.remove('hidden'); showTourStep();
+  });
+  $('tourPrev').addEventListener('click', ()=>{ if(tourStep>0){ tourStep--; showTourStep(); } });
+  $('tourNext').addEventListener('click', ()=>{
+    if(tourStep < TOUR.length-1){ tourStep++; showTourStep(); } else { endTour(); }
+  });
+  $('tourSkip').addEventListener('click', endTour);
+  window.addEventListener('resize', ()=>{ if(!$('tour').classList.contains('hidden')) showTourStep(); });
 
   // ---------- init ----------
   renderMsgEditor();
