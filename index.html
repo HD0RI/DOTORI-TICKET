@@ -730,19 +730,32 @@
     const p = S.pattern;
     fx.innerHTML=''; fx.style.background='none'; fx.style.backgroundSize='';
     fx.style.opacity = (p.type==='none') ? 0 : p.opacity/100;
+    if(p.type==='none') return;
+    // draw the pattern as a real raster image (html2canvas can't tile CSS gradients on export)
+    const W=780, H=430, DPR=2;
+    const cv=document.createElement('canvas'); cv.width=W*DPR; cv.height=H*DPR;
+    const ctx=cv.getContext('2d'); ctx.scale(DPR,DPR);
     const c=p.color, s=p.size, g=Math.max(12, p.scale);
-    switch(p.type){
-      case 'dots':
-        fx.style.background='radial-gradient('+c+' '+s+'px, transparent '+(s+0.6)+'px)'; fx.style.backgroundSize=g+'px '+g+'px'; break;
-      case 'grid':
-        fx.style.background='linear-gradient('+c+' '+s+'px, transparent '+s+'px), linear-gradient(90deg,'+c+' '+s+'px, transparent '+s+'px)'; fx.style.backgroundSize=g+'px '+g+'px'; break;
-      case 'gingham':
-        fx.style.background='repeating-linear-gradient(0deg,'+hexToRgba(c,.5)+' 0 '+(g/2)+'px, transparent '+(g/2)+'px '+g+'px), repeating-linear-gradient(90deg,'+hexToRgba(c,.5)+' 0 '+(g/2)+'px, transparent '+(g/2)+'px '+g+'px)'; break;
-      case 'diag':
-        fx.style.background='repeating-linear-gradient(45deg,'+c+' 0 '+(s*2)+'px, transparent '+(s*2)+'px '+g+'px)'; break;
-      case 'vert':
-        fx.style.background='repeating-linear-gradient(90deg,'+c+' 0 '+(s*2)+'px, transparent '+(s*2)+'px '+g+'px)'; break;
+    if(p.type==='dots'){
+      ctx.fillStyle=c;
+      for(let y=g/2; y<H+g; y+=g) for(let x=g/2; x<W+g; x+=g){ ctx.beginPath(); ctx.arc(x,y,s,0,Math.PI*2); ctx.fill(); }
+    } else if(p.type==='grid'){
+      ctx.strokeStyle=c; ctx.lineWidth=s;
+      for(let x=0; x<=W; x+=g){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+      for(let y=0; y<=H; y+=g){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+    } else if(p.type==='gingham'){
+      ctx.fillStyle=hexToRgba(c,.5); const band=g/2;
+      for(let x=0; x<W; x+=g) ctx.fillRect(x,0,band,H);
+      for(let y=0; y<H; y+=g) ctx.fillRect(0,y,W,band);
+    } else if(p.type==='diag'){
+      ctx.strokeStyle=c; ctx.lineWidth=s*2;
+      for(let d=-H; d<W; d+=g){ ctx.beginPath(); ctx.moveTo(d,0); ctx.lineTo(d+H,H); ctx.stroke(); }
+    } else if(p.type==='vert'){
+      ctx.fillStyle=c;
+      for(let x=0; x<W; x+=g) ctx.fillRect(x,0,s*2,H);
     }
+    fx.style.background='url('+cv.toDataURL()+')';
+    fx.style.backgroundSize='100% 100%';
   }
 
   let _grainURL=null;
@@ -1525,7 +1538,8 @@
     {name:'마리골드', bgType:'gradient', bg:'#ee4444', bg2:'#ffe07a', bgAngle:135, accent:'#e12b2b', infoFont:'sans',  topEdge:'scallop', bRight:'#e12b2b', bRight2:'#ef5d57', bLeft:'#ffe39e'},
     {name:'레몬소다', bgType:'gradient', bg:'#fff3c4', bg2:'#cfe0fb', bgAngle:135, accent:'#4f8cf0', infoFont:'sans',  topEdge:'scallop', bRight:'#4f8cf0', bRight2:'#7aa8f3', bLeft:'#fff0bf'},
     {name:'B2W2',     bgType:'gradient', bg:'#000000', bg2:'#ffffff', bgAngle:135, accent:'#41cdff', infoFont:'sans',  topEdge:'square',  bRight:'#41cdff', bRight2:'#1a1a1a', bLeft:'#ffffff'},
-    {name:'셴한',     bgType:'gradient', bg:'#141414', bg2:'#ffd400', bgAngle:135, accent:'#e21f1f', infoFont:'sans',  topEdge:'square',  bRight:'#e21f1f', bRight2:'#141414', bLeft:'#ffe89a'}
+    {name:'셴한',     bgType:'gradient', bg:'#141414', bg2:'#ffd400', bgAngle:135, accent:'#e21f1f', infoFont:'sans',  topEdge:'square',  bRight:'#e21f1f', bRight2:'#141414', bLeft:'#ffe89a'},
+    {name:'나구니와', bgType:'gradient', bg:'#e0322c', bg2:'#1c1c22', bgAngle:135, accent:'#c9bdf0', infoFont:'sans',  topEdge:'scallop', bRight:'#e0322c', bRight2:'#c9bdf0', bLeft:'#c9bdf0'}
   ];
   function applyTheme(t){
     S.bgType=t.bgType; S.bg=t.bg; S.bg2=t.bg2; S.bgAngle=t.bgAngle;
