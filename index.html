@@ -281,6 +281,14 @@
   .bg-fx .conf{ position:absolute; border-radius:2px; transform:translate(-50%,-50%); }
   .bg-fx .ovItem{ position:absolute; line-height:1; transform:translate(-50%,-50%); }
 
+  /* permanent credit (bottom-right, kept in exports) */
+  .credit{
+    position:absolute; right:11px; bottom:8px; z-index:20; pointer-events:none;
+    font-family:'Quicksand','Noto Sans KR',sans-serif; font-weight:700;
+    font-size:10px; letter-spacing:.06em; color:rgba(40,40,46,.62);
+    text-shadow:0 0 2px rgba(255,255,255,.65); user-select:none;
+  }
+
   /* alignment guides */
   .guide{ position:absolute; z-index:6; pointer-events:none; background:var(--lav-deep); opacity:.85; display:none; }
   .guide-v{ top:0; bottom:0; left:50%; width:1px; }
@@ -326,7 +334,7 @@
             <div class="imgwrap" id="tWrap"><img id="tImg" alt=""></div>
           </div>
           <div class="ticket-foot">
-            <div><div class="k">Date</div><div class="v" id="pDate">20XX.12.24</div></div>
+            <div><div class="k">Date</div><div class="v" id="pDate">2025.09.17</div></div>
             <div style="text-align:right"><div class="k">Title</div><div class="v" id="pVenue">MARIGOLD</div></div>
           </div>
           <div class="perf"></div>
@@ -344,6 +352,7 @@
         <div class="sticker-layer" id="stickerLayer"></div>
         <div class="guide guide-v" id="guideV"></div>
         <div class="guide guide-h" id="guideH"></div>
+        <div class="credit" id="credit">ⓒS0NG_CMS</div>
       </div><!-- /canvas -->
       </div><!-- /canvas-fit -->
     </div>
@@ -467,24 +476,42 @@
             <option value="none">없음</option>
             <option value="gray">흑백</option>
             <option value="sepia">세피아</option>
+            <option value="vivid">비비드</option>
+            <option value="fade">페이드</option>
+            <option value="warm">웜</option>
+            <option value="cool">쿨</option>
+            <option value="vintage">빈티지</option>
+            <option value="dreamy">드리미</option>
+            <option value="sunset">노을</option>
+            <option value="mono">모노 펀치</option>
           </select>
         </label>
         <div class="row">
           <label class="fld"><span>밝기 (<span id="brightVal">100</span>%)</span><input type="range" id="iBright" min="40" max="180" value="100"></label>
           <label class="fld"><span>대비 (<span id="contrastVal">100</span>%)</span><input type="range" id="iContrast" min="40" max="180" value="100"></label>
         </div>
+        <div class="row">
+          <label class="fld"><span>채도 (<span id="satVal">100</span>%)</span><input type="range" id="iSat" min="0" max="250" value="100"></label>
+          <label class="fld"><span>색조 (<span id="hueVal">0</span>°)</span><input type="range" id="iHue" min="0" max="360" value="0"></label>
+        </div>
+        <label class="fld"><span>흐림 (<span id="blurVal">0</span>)</span><input type="range" id="iBlur" min="0" max="30" value="0"></label>
         <div style="height:6px"></div>
         <div class="row">
-          <label class="fld"><span>날짜</span><input type="text" id="iDate" value="20XX.12.24"></label>
+          <label class="fld"><span>날짜</span><input type="text" id="iDate" value="2025.09.17"></label>
           <label class="fld"><span>제목</span><input type="text" id="iVenue" value="MARIGOLD"></label>
         </div>
         <label class="fld"><span>티켓 번호</span><input type="text" id="iNo" value="NO. 0001"></label>
-        <label class="fld"><span>번호 위치</span>
-          <select id="iNoPos">
-            <option value="stub">아래 (바코드 옆)</option>
-            <option value="top">상단</option>
-          </select>
-        </label>
+        <div class="row">
+          <label class="fld"><span>번호 색</span><input type="color" id="iNoColor" value="#ffffff"></label>
+          <label class="fld"><span>번호 폰트</span>
+            <select id="iNoFont">
+              <option value="sans">고딕</option>
+              <option value="serif">명조</option>
+              <option value="quick">라운드</option>
+              <option value="hand">손글씨</option>
+            </select>
+          </label>
+        </div>
         <label class="fld"><span>정보 글꼴</span>
           <select id="iInfoFont">
             <option value="sans">고딕</option>
@@ -575,12 +602,12 @@
     pattern:{type:'none', color:'#ec7aa6', size:2, scale:28, opacity:35},
     texture:{type:'none', color:'#ec7aa6', amount:55, opacity:40},
     overlay:{type:'none', color:'#ffd84d', count:18, size:14, opacity:80, rotate:180, spread:100},
-    date:'20XX.12.24',
-    venue:'MARIGOLD', no:'NO. 0001', noPos:'stub', accent:'#ec7aa6', img:null, rot:-5,
+    date:'2025.09.17',
+    venue:'MARIGOLD', no:'NO. 0001', noColor:'#ffffff', noFont:'sans', accent:'#ec7aa6', img:null, rot:-5,
     infoFont:'sans', topEdge:'scallop', chatPos:'side',
     chatShadow:true, chatOutline:false, chatOutlineColor:'#ffffff',
     imgZoom:1, fx:0, fy:0, imgRot:0, natW:0, natH:0,
-    photoFilter:'none', bright:100, contrast:100,
+    photoFilter:'none', bright:100, contrast:100, sat:100, hue:0, blur:0,
     messages:[
       {text:'내용내용',     side:'right', color:'#3d4fe0'},
       {text:'내용내용내용',  side:'right', color:'#3d4fe0'},
@@ -743,10 +770,24 @@
 
   function renderBgFx(){ renderPattern(); renderTexture(); renderOverlay(); }
   function photoFilterStr(){
-    let base = '';
-    if(S.photoFilter === 'gray') base = 'grayscale(1) ';
-    else if(S.photoFilter === 'sepia') base = 'sepia(0.65) ';
-    return (base + 'brightness(' + S.bright + '%) contrast(' + S.contrast + '%)').trim();
+    const BASE = {
+      none:   '',
+      gray:   'grayscale(1) ',
+      sepia:  'sepia(0.65) ',
+      vivid:  'saturate(1.5) contrast(1.08) ',
+      fade:   'saturate(0.72) brightness(1.08) contrast(0.9) ',
+      warm:   'sepia(0.35) saturate(1.3) brightness(1.03) ',
+      cool:   'sepia(0.3) hue-rotate(165deg) saturate(1.35) brightness(1.02) ',
+      vintage:'sepia(0.45) contrast(1.1) saturate(1.2) brightness(1.02) ',
+      dreamy: 'brightness(1.12) contrast(0.93) saturate(1.15) ',
+      sunset: 'sepia(0.4) saturate(1.5) hue-rotate(-12deg) brightness(1.03) ',
+      mono:   'grayscale(1) contrast(1.28) brightness(1.02) '
+    };
+    const base = BASE[S.photoFilter] || '';
+    return (base +
+      'brightness(' + S.bright + '%) contrast(' + S.contrast + '%) ' +
+      'saturate(' + S.sat + '%) hue-rotate(' + S.hue + 'deg) blur(' + (S.blur/10) + 'px)'
+    ).trim();
   }
   function syncImgSliders(){
     $('iZoom').value = Math.round(S.imgZoom*100);
@@ -766,16 +807,12 @@
     paintNotches();
     $('pDate').textContent    = S.date;
     $('pVenue').textContent   = S.venue;
-    if(S.noPos === 'top'){
-      $('tTopNo').textContent = S.no;
-      $('tTopNo').style.color = isLight(S.accent) ? '#5b4636' : '#fff';
-      $('pNo').textContent = '';
-      $('pNo').style.display = 'none';
-    } else {
-      $('tTopNo').textContent = '';
-      $('pNo').textContent = S.no;
-      $('pNo').style.display = '';
-    }
+    $('tTopNo').textContent = S.no;
+    $('tTopNo').style.color = S.noColor;
+    $('tTopNo').style.fontFamily = ({sans:"'Noto Sans KR',sans-serif", serif:"'Nanum Myeongjo',serif",
+      quick:"'Quicksand',sans-serif", hand:"'Gaegu',cursive"})[S.noFont] || "'Noto Sans KR',sans-serif";
+    $('pNo').textContent = '';
+    $('pNo').style.display = 'none';
     $('tTop').style.setProperty('--t-accent', S.accent);
     $('ticketRot').style.setProperty('--t-rot', S.rot + 'deg');
     const tk = $('ticket');
@@ -893,8 +930,8 @@
   bindFx('ovSpread','overlay','spread',{num:true,label:'ovSpreadVal'});
 
   bind('iDate','date'); bind('iVenue','venue'); bind('iNo','no'); bind('tAccent','accent');
+  bind('iNoColor','noColor'); bind('iNoFont','noFont','value','change');
   bind('iInfoFont','infoFont'); bind('iTopEdge','topEdge'); bind('iChatPos','chatPos');
-  bind('iNoPos','noPos','value','change');
   bind('iChatShadow','chatShadow','checked','change');
   bind('iChatOutline','chatOutline','checked','change');
   bind('iOutlineColor','chatOutlineColor');
@@ -914,6 +951,9 @@
   bind('iFilter','photoFilter','value','change');
   $('iBright').addEventListener('input', e=>{ S.bright = +e.target.value; $('brightVal').textContent = e.target.value; renderPreview(); });
   $('iContrast').addEventListener('input', e=>{ S.contrast = +e.target.value; $('contrastVal').textContent = e.target.value; renderPreview(); });
+  $('iSat').addEventListener('input', e=>{ S.sat = +e.target.value; $('satVal').textContent = e.target.value; renderPreview(); });
+  $('iHue').addEventListener('input', e=>{ S.hue = +e.target.value; $('hueVal').textContent = e.target.value; renderPreview(); });
+  $('iBlur').addEventListener('input', e=>{ S.blur = +e.target.value; $('blurVal').textContent = e.target.value; renderPreview(); });
 
   // ---------- direct manipulation on the preview photo ----------
   (function(){
@@ -993,8 +1033,8 @@
     $('ovRot').value=S.overlay.rotate; $('ovRotVal').textContent=S.overlay.rotate;
     $('ovSpread').value=S.overlay.spread; $('ovSpreadVal').textContent=S.overlay.spread;
     $('iDate').value=S.date; $('iVenue').value=S.venue; $('iNo').value=S.no;
+    $('iNoColor').value=S.noColor; $('iNoFont').value=S.noFont;
     $('iInfoFont').value=S.infoFont; $('iTopEdge').value=S.topEdge; $('iChatPos').value=S.chatPos;
-    $('iNoPos').value=S.noPos;
     $('iChatShadow').checked=!!S.chatShadow; $('iChatOutline').checked=!!S.chatOutline;
     $('iOutlineColor').value=S.chatOutlineColor;
     $('tAccent').value=S.accent;
@@ -1002,6 +1042,9 @@
     $('iFilter').value=S.photoFilter;
     $('iBright').value=S.bright; $('brightVal').textContent=S.bright;
     $('iContrast').value=S.contrast; $('contrastVal').textContent=S.contrast;
+    $('iSat').value=S.sat; $('satVal').textContent=S.sat;
+    $('iHue').value=S.hue; $('hueVal').textContent=S.hue;
+    $('iBlur').value=S.blur; $('blurVal').textContent=S.blur;
     // photo upload box
     if(S.img){ $('uThumb').src=S.img; $('uText').textContent='사진 바꾸기'; $('ticketUpload').classList.add('has-img'); }
     else { $('tImg').src=''; $('uThumb').src=''; $('uText').textContent='사진 올리기'; $('uHint').textContent='티켓 한 면을 꽉 채워요'; $('ticketUpload').classList.remove('has-img'); }
@@ -1266,7 +1309,7 @@
     const node = $('canvas');
     if(typeof html2canvas==='undefined'){ alert('저장 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); return null; }
     // bake photo filter into the image so it shows in the export
-    const needBake = S.img && photoFilterStr() !== 'brightness(100%) contrast(100%)';
+    const needBake = S.img && photoFilterStr() !== 'brightness(100%) contrast(100%) saturate(100%) hue-rotate(0deg) blur(0px)';
     let baked = null;
     if(needBake){
       try{
@@ -1386,7 +1429,7 @@
     {name:'민트',     bgType:'gradient', bg:'#e3f6f0', bg2:'#bfe9dd', bgAngle:135, accent:'#5bb7a0', infoFont:'sans',  topEdge:'rounded', bRight:'#5bb7a0', bRight2:'#7fcbb8', bLeft:'#e3f0ec'},
     {name:'시로릴리', bgType:'gradient', bg:'#fce4ef', bg2:'#d6e4fb', bgAngle:135, accent:'#5b8def', infoFont:'sans',  topEdge:'scallop', bRight:'#5b8def', bRight2:'#85a9f3', bLeft:'#fbdbe8'},
     {name:'마리골드', bgType:'gradient', bg:'#ee4444', bg2:'#ffe07a', bgAngle:135, accent:'#e12b2b', infoFont:'sans',  topEdge:'scallop', bRight:'#e12b2b', bRight2:'#ef5d57', bLeft:'#ffe39e'},
-    {name:'체리레몬', bgType:'gradient', bg:'#ffe0e6', bg2:'#fff1c2', bgAngle:135, accent:'#ef6f8e', infoFont:'sans',  topEdge:'scallop', bRight:'#ef6f8e', bRight2:'#f59ab0', bLeft:'#fff0bf'}
+    {name:'레몬소다', bgType:'gradient', bg:'#fff3c4', bg2:'#cfe0fb', bgAngle:135, accent:'#4f8cf0', infoFont:'sans',  topEdge:'scallop', bRight:'#4f8cf0', bRight2:'#7aa8f3', bLeft:'#fff0bf'}
   ];
   function applyTheme(t){
     S.bgType=t.bgType; S.bg=t.bg; S.bg2=t.bg2; S.bgAngle=t.bgAngle;
